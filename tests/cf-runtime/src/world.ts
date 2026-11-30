@@ -34,7 +34,7 @@ export interface World {
   gw(path: string, init?: RequestInit): Promise<Response>;
   api(path: string, init?: RequestInit): Promise<Response>;
   gwOpts: WorkerOptions;
-  apiScheduled(cron: string): Promise<void>;
+  apiScheduled(scheduledTime: number | string): Promise<void>;
   gwScheduled(cron: string): Promise<void>;
   apiOpts: WorkerOptions;
   close(): Promise<void>;
@@ -81,7 +81,7 @@ async function create(): Promise<World> {
     mf, rt, gwOpts, apiOpts,
     gw: (p, init) => gwW.fetch(GW_HOST + p, init as never) as unknown as Promise<Response>,
     api: (p, init) => apiW.fetch(API_HOST + p, init as never) as unknown as Promise<Response>,
-    apiScheduled: async (cron) => void (await (apiW as any).scheduled({ cron })),
+    apiScheduled: async (t) => void (await (apiW as any).scheduled({ cron: '*/5 * * * *', scheduledTime: typeof t === 'number' ? t : Date.parse(t) })),
     gwScheduled: async (cron) => void (await (gwW as any).scheduled({ cron })),
     close: () => mf.dispose(),
   };

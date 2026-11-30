@@ -119,20 +119,20 @@ describe('thu hồi / đặt lại từ trang quản trị', () => {
     const tv = await keypair(); const t2 = env.mk('tv'); await env.core.onMessage(t2, await authMsg('tv', 'tv1', tv.kp, tv.pub, env.t()));
     expect(t2.last().code).toBe('REVOKED'); expect(t2.closed?.code).toBe(1008);
   });
-  it('thu hồi khi đang nối: nhịp ping kế tiếp ngắt TV và điện thoại; ping dày chỉ hỏi D1 mỗi 15 giây', async () => {
+  it('thu hồi khi đang nối: nhịp ping kế tiếp ngắt TV và điện thoại; ping dày chỉ hỏi D1 mỗi 60 giây', async () => {
     const { env, ph, tvS } = await pairedRoom();
     const p = env.mk('phone'); await env.core.onMessage(p, await authMsg('phone', 'ph1', ph.kp, undefined, env.t()));
-    env.adv(16_000);
+    env.adv(61_000);
     for (let i = 0; i < 5; i++) await env.core.onMessage(tvS, JSON.stringify({ kind: 'ping' }));
     expect(env.policy.beats).toBe(1);
-    env.policy.revoked = true; env.adv(16_000);
+    env.policy.revoked = true; env.adv(61_000);
     await env.core.onMessage(tvS, JSON.stringify({ kind: 'ping' }));
     expect(tvS.closed?.reason).toBe('REVOKED'); expect(p.closed?.reason).toBe('REVOKED');
   });
   it('đặt lại: xóa khóa TV + danh sách điện thoại, ngắt phiên; TV ghép lại bằng khóa MỚI được chấp nhận', async () => {
     const { env, ph, tvS } = await pairedRoom();
     const p = env.mk('phone'); await env.core.onMessage(p, await authMsg('phone', 'ph1', ph.kp, undefined, env.t()));
-    env.policy.resetGen = 1; env.adv(16_000);
+    env.policy.resetGen = 1; env.adv(61_000);
     await env.core.onMessage(tvS, JSON.stringify({ kind: 'ping' }));
     expect(tvS.closed?.reason).toBe('RESET'); expect(p.closed).not.toBeNull();
     expect(env.policy.events).toContain('control.reset_applied');
@@ -166,7 +166,7 @@ describe('gói trả phí', () => {
     const { env, ph, tvS } = await pairedRoom();
     const p = env.mk('phone'); await env.core.onMessage(p, await authMsg('phone', 'ph1', ph.kp, undefined, env.t()));
     expect(p.last().kind).toBe('ready');
-    env.policy.plan = 'plan'; env.adv(20_000);
+    env.policy.plan = 'plan'; env.adv(61_000);
     await env.core.onMessage(tvS, JSON.stringify({ kind: 'ping' }));
     expect(p.last().code).toBe('REVOKED'); expect(p.closed?.reason).toBe('PLAN_REQUIRED');
   });
@@ -175,7 +175,7 @@ describe('gói trả phí', () => {
     env.policy.down = true;
     const p = env.mk('phone'); await env.core.onMessage(p, await authMsg('phone', 'ph1', ph.kp, undefined, env.t()));
     expect(p.last().code).toBe('PLAN_REQUIRED');
-    env.adv(20_000); await env.core.onMessage(tvS, JSON.stringify({ kind: 'ping' }));
+    env.adv(61_000); await env.core.onMessage(tvS, JSON.stringify({ kind: 'ping' }));
     expect(tvS.last().kind).toBe('pong'); expect(tvS.closed).toBeNull();
   });
 });

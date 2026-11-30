@@ -233,5 +233,54 @@ Ghi chú media: Cloudflare không chạy `media-worker` (chỉ có trong Docker 
 
 1. `scripts\DEPLOY-AMS-ANIO-VN.bat` (= môi trường **production**: `https://ams.anio.vn`, `https://ams.anio.vn/api`, `https://gw-ams.anio.vn`). Dán API Token (ô ẩn); preflight chạy trước; gõ đúng chữ `production` để deploy thật. Tài nguyên production (D1/KV/Queues/R2 `*-production`) tách riêng staging.
 2. `scripts\BOOTSTRAP-ADMIN-ANIO-VN.bat` tạo Super admin đầu tiên (email, mật khẩu, token đều nhập qua ô ẩn).
-3. Gói Workers Free chỉ cho 5 cron/tài khoản: script mặc định dùng `--no-crons`. Sau khi nâng **Workers Paid**, đặt biến môi trường `AMS_ENABLE_CRONS=1` rồi deploy lại để bật lịch nền (outbox, đối soát, gộp presence).
+3. Gói Workers Free chỉ cho 5 cron/tài khoản. Từ bản tối ưu Free, mỗi môi trường chỉ có **1 cron** (`*/5 * * * *`, ở Worker api; cron của gateway chạy qua service binding), nên KHÔNG cần `--no-crons` nữa: xem mục 11.
 4. Staging (`ams-stg.anio.vn`) giữ nguyên để thử nghiệm; muốn bỏ hẳn, xóa Worker/Domain `*-staging` trong Cloudflare sau khi production ổn.
+
+## 11. Gói Workers Free: cron, hạn mức và ước tính request
+
+### 11.1 Cron (code 10072: tối đa 5 cron trigger/tài khoản)
+
+| | Trước | Sau |
+|---|---|---|
+| Worker api, mỗi môi trường | 3 (`* * * * *`, `*/10 * * * *`, `15 2 * * *`) | 1 (`*/5 * * * *`) |
+| Worker edge-gateway, mỗi môi trường | 1 (`* * * * *`) | 0 (do api gọi qua service binding `GATEWAY_CRON`, entrypoint `CronEntrypoint`) |
+| web-admin | 0 | 0 |
+| **Tổng staging + production** | **8** | **2** (còn 3 chỗ cho Worker khác trong tài khoản) |
+
+Bộ điều phối `services/api/src/cron.ts` quyết định theo giờ danh nghĩa của tick: mọi tick (5 phút) chạy nhóm lõi (outbox, quét media/tải lên/importer, kiểm tra lại video link, dọn bộ đếm, và cron của gateway: hết hạn lệnh thiết bị, dọn bộ đếm/nhật ký, thống kê presence); phút chia hết cho 10 chạy thêm ops, hóa đơn điện tử thử lại, finance (chiến dịch đến/hết hạn, đối soát bù SePay); tick đầu tiên từ 02:15 UTC mỗi ngày chạy job hằng ngày (có khóa ngày trong KV `cron:daily:last` và tự bù nếu tick 02:15 bị lỡ). Test: `services/api/test/cron.test.ts`, `tests/cf-runtime` (api cron gọi được gateway qua binding, tổng cron <= 1/môi trường).
+
+Hệ quả hành vi: việc từng chạy mỗi phút nay chạy mỗi 5 phút (thử lại outbox, hết hạn lệnh thiết bị, quét media 'pending'); đường chính vẫn là xử lý ngay trong request. `MAX_DELIVERIES` (10 lần giao) và thời hạn lệnh (`expires_at`) KHÔNG đổi: lệnh quá hạn vẫn không được giao (kiểm trong `takeDeliverable`), chỉ trạng thái `expired`/`failed` trong DB cập nhật chậm tối đa 5 phút.
+
+### 11.2 Giảm request/ghi (biến cấu hình gateway, `infra/cloudflare/edge-gateway/wrangler.toml`)
+
+- `MANIFEST_BUILD_TTL_S=900` (mặc định 60): thiết bị poll mỗi >= 5 phút nên trước đây mỗi heartbeat xây lại manifest (nhiều truy vấn D1 + 2 lần ghi KV). Đổi manifest vẫn có hiệu lực ngay nhờ epoch (bump khi duyệt/dừng chiến dịch). Khi etag không đổi, không ghi lại bản sao theo etag nữa (client giữ etag cũ quá 1 giờ nhận manifest đầy đủ, không có delta).
+- `HBNEXT_REFRESH_S=1800` (mặc định 0 = như cũ): thiết bị rảnh chỉ ghi KV `hbnext:` mỗi 30 phút; đang giao lệnh / đang giám sát vẫn ghi mỗi nhịp. Trang Thiết bị bỏ qua giá trị "nhịp kế tiếp" đã qua.
+- `PRESENCE_SHARDS=4` (mặc định 16): cron thống kê presence đánh thức 4 Durable Object thay vì 16, và chỉ 5 phút một lần. Tăng lại khi có hàng nghìn thiết bị (đổi số shard làm presence đang lưu bị xếp lại: thiết bị tự hiện lại ở heartbeat kế).
+- `TELEMETRY_SAMPLE_EVERY=4`: ghi 1/4 telemetry heartbeat (heartbeat lỗi luôn ghi); mỗi bản ghi là một tin Queue.
+- Relay Điều khiển (`control/core.ts`): hỏi D1 mỗi 60 giây thay vì mỗi 15 giây (TV ping mỗi 30 giây), một câu `UPDATE ... RETURNING` thay cho UPDATE + SELECT. Thu hồi/đặt lại từ trang quản trị có hiệu lực trong <= ~60 giây; ngưỡng "TV online" của trang quản trị là 120 giây nên không đổi. Durable Object `ControlRoom` dùng WebSocket Hibernation, chỉ có một alarm 8 giây chờ xác thực (chỉ khi có socket chưa xác thực), không có timer giữ DO thức.
+- Giao thức thiết bị KHÔNG đổi (APK cũ chạy bình thường): nhịp heartbeat vẫn do server trả về (`next_interval`: 300 giây đang phát, 600 giây rảnh), manifest vẫn có ETag/304.
+
+### 11.3 Ước tính cho ~3 thiết bị, MỖI môi trường, mỗi ngày
+
+ĐÂY LÀ ƯỚC TÍNH TỪ MÃ NGUỒN, KHÔNG PHẢI SỐ ĐO TRÊN CLOUDFLARE THẬT. Giả định: 3 thiết bị đang phát (heartbeat 300 giây = 288/ngày/thiết bị), 1 lô sự kiện/10 phút/thiết bị, 200 lượt hiển thị/thiết bị/ngày, 1 TV dùng Điều khiển từ xa, quản trị viên ~200 request/ngày. Số đo cục bộ (Miniflare, `tests/cf-runtime/test/zz-measure.test.ts`): heartbeat ~3 dòng ghi D1; lô 1 sự kiện ~46 dòng ghi (lô 40 sự kiện ~17,5 dòng/sự kiện).
+
+| Hạng mục (hạn mức Free) | Trước | Sau | Ghi chú |
+|---|---|---|---|
+| Worker request (100.000/ngày/tài khoản) | ~4,5 nghìn (1,5 nghìn HTTP + ~3 nghìn lần cron) | ~1,8 nghìn (cron 288, có thể tính thêm 288 cho gọi gateway) | cả hai môi trường: còn << 100 nghìn |
+| KV ghi (1.000/ngày/tài khoản) | ~2.600 (hbnext 864 + xây manifest 2 x ~864) | ~300 (hbnext ~150, manifest ~100, epoch/lệnh ~50) | TRƯỚC VƯỢT hạn mức; hai môi trường sau tối ưu ~600 |
+| D1 dòng ghi (100.000/ngày/tài khoản) | ~18 nghìn | ~15 nghìn | chủ yếu sự kiện/lượt hiển thị (không đổi) + relay 2,9 nghìn -> 1,4 nghìn |
+| D1 dòng đọc (5 triệu/ngày) | < 150 nghìn | < 60 nghìn | không phải điểm nghẽn |
+| Durable Object request (100.000/ngày) | ~26 nghìn (cron presence 16 shard x 1.440 = 23 nghìn) | ~3,5 nghìn | |
+| Analytics Engine điểm dữ liệu | ~23 nghìn | ~1,2 nghìn | |
+| Queues thao tác (10.000/ngày, 3 thao tác/tin) | ~4,2 nghìn | ~2,2 nghìn | hai môi trường sau tối ưu ~4,5 nghìn |
+
+### 11.4 Mốc cần nâng Workers Paid
+
+- Điểm nghẽn đầu tiên: Queues (~650 thao tác/thiết bị/ngày/môi trường sau tối ưu => ~15 thiết bị đang phát trong một môi trường, ít hơn nếu chạy cả staging) và KV ghi (cảnh báo khi >= 800/ngày: kiểm tra Cloudflare dashboard > KV; giảm bằng `HBNEXT_REFRESH_S=3600`).
+- Tiếp theo: D1 dòng ghi >= 80.000/ngày (lượt hiển thị nhiều), Worker/DO request >= 80.000/ngày (hàng trăm thiết bị).
+- CẦN GÓI PAID (hoặc có thể gặp lỗi), CHƯA KIỂM CHỨNG TRÊN CLOUDFLARE THẬT, đối chiếu tài liệu giới hạn hiện hành của Cloudflare trước khi quyết:
+  - Giới hạn CPU 10 ms/request trên Free: đăng nhập admin dùng scrypt, xây manifest, ký URL S3 (SigV4) có thể vượt (lỗi 1102). Nếu gặp: nâng Paid.
+  - Giới hạn 50 truy vấn/subrequest cho mỗi lần Worker chạy trên Free (D1/KV/DO tính vào): vì gộp cron nên một tick 10 phút hoặc tick 02:15 chạy nhiều tác vụ trong CÙNG một lần chạy của Worker api, có thể chạm 50. Dấu hiệu: log "Too many subrequests". Cách xử lý: nâng Paid, hoặc tách thêm cron.
+  - Tải tệp lớn/nhập từ Drive qua multipart (xem docs/CLOUDFLARE-MEDIA-LIMITS.md).
+  - Không dùng: Containers (chỉ Docker tự lưu trữ), Workers Analytics Engine/Queues/Durable Object (SQLite) đều có trên Free nhưng với hạn mức nhỏ ở bảng trên.
+

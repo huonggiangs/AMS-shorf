@@ -33,6 +33,17 @@ API_BASE_PATH = "/api"
 S3_BUCKET = "ams-media-staging"
 LOG_LEVEL = "info"
 
+
+# --- Tối ưu gói Workers Free (xem docs/DEPLOY-CLOUDFLARE.md mục "Gói Free") ---
+# Thiết bị chỉ poll mỗi >= 5 phút nên xây lại manifest mỗi 60 s không có ích (và tốn D1 + 2 lần ghi KV); đổi manifest vẫn có hiệu lực ngay nhờ epoch (bump khi duyệt/dừng).
+MANIFEST_BUILD_TTL_S = "900"
+# nhịp kế tiếp của thiết bị rảnh chỉ ghi KV lại mỗi 30 phút (KV Free: 1.000 lần ghi/ngày); thiết bị đang nhận lệnh / giám sát vẫn ghi mỗi nhịp
+HBNEXT_REFRESH_S = "1800"
+# số shard presence (Durable Object): ít shard = ít DO phải đánh thức mỗi lần cron thống kê. Tăng lên (16+) khi có hàng nghìn thiết bị.
+PRESENCE_SHARDS = "4"
+# lấy mẫu telemetry heartbeat 1/4 (mỗi tin = 1 thao tác Queue; Queues Free ~10.000 thao tác/ngày). Heartbeat lỗi (state=2) luôn ghi.
+TELEMETRY_SAMPLE_EVERY = "4"
+
 [[env.staging.d1_databases]]
 binding = "DB_CORE"
 database_name = "ams-core-staging"
@@ -88,9 +99,8 @@ new_sqlite_classes = ["ControlRoom"]
 binding = "EVENTS_AE"
 dataset = "ams_events_staging"
 
-[env.staging.triggers]
-# gộp presence và đẩy lô sự kiện mỗi phút
-crons = ["* * * * *"]
+# KHÔNG có [env.staging.triggers]: Workers Free chỉ cho 5 cron trigger/tài khoản (code 10072). Việc định kỳ của gateway do Worker api
+# gọi qua service binding GATEWAY_CRON (entrypoint CronEntrypoint, xem services/api/src/cron.ts).
 
 [env.production]
 name = "ams-edge-gateway-production"
@@ -110,6 +120,17 @@ API_PUBLIC_URL = "https://ams.anio.vn/api"
 API_BASE_PATH = "/api"
 S3_BUCKET = "ams-media-production"
 LOG_LEVEL = "info"
+
+
+# --- Tối ưu gói Workers Free (xem docs/DEPLOY-CLOUDFLARE.md mục "Gói Free") ---
+# Thiết bị chỉ poll mỗi >= 5 phút nên xây lại manifest mỗi 60 s không có ích (và tốn D1 + 2 lần ghi KV); đổi manifest vẫn có hiệu lực ngay nhờ epoch (bump khi duyệt/dừng).
+MANIFEST_BUILD_TTL_S = "900"
+# nhịp kế tiếp của thiết bị rảnh chỉ ghi KV lại mỗi 30 phút (KV Free: 1.000 lần ghi/ngày); thiết bị đang nhận lệnh / giám sát vẫn ghi mỗi nhịp
+HBNEXT_REFRESH_S = "1800"
+# số shard presence (Durable Object): ít shard = ít DO phải đánh thức mỗi lần cron thống kê. Tăng lên (16+) khi có hàng nghìn thiết bị.
+PRESENCE_SHARDS = "4"
+# lấy mẫu telemetry heartbeat 1/4 (mỗi tin = 1 thao tác Queue; Queues Free ~10.000 thao tác/ngày). Heartbeat lỗi (state=2) luôn ghi.
+TELEMETRY_SAMPLE_EVERY = "4"
 
 [[env.production.d1_databases]]
 binding = "DB_CORE"
@@ -166,6 +187,5 @@ new_sqlite_classes = ["ControlRoom"]
 binding = "EVENTS_AE"
 dataset = "ams_events_production"
 
-[env.production.triggers]
-# gộp presence và đẩy lô sự kiện mỗi phút
-crons = ["* * * * *"]
+# KHÔNG có [env.production.triggers]: Workers Free chỉ cho 5 cron trigger/tài khoản (code 10072). Việc định kỳ của gateway do Worker api
+# gọi qua service binding GATEWAY_CRON (entrypoint CronEntrypoint, xem services/api/src/cron.ts).

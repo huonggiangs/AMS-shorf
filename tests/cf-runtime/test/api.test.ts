@@ -84,7 +84,13 @@ describe('api Worker tren workerd', () => {
     const w = await getWorld();
     await w.rt.kv.incrBy('test:expired', 1, 1);
     await new Promise((r) => setTimeout(r, 2200));
-    for (const cron of ['* * * * *', '*/10 * * * *', '15 2 * * *']) await w.apiScheduled(cron);
+    // MOT cron */5 (Workers Free): tick thuong, tick 10 phut, tick hang ngay 02:15 UTC; cron cua gateway chay qua service binding GATEWAY_CRON (RPC)
+    // gateway KHONG con cron rieng: cron cua api phai kich hoat viec cua gateway qua service binding (het han lenh thiet bi)
+    const dev = (await w.rt.db.query<{ id: string }>('SELECT id FROM devices LIMIT 1'))[0];
+    expect(dev, 'can du lieu demo (api.test dau tien)').toBeTruthy();
+    await w.rt.db.run("INSERT INTO device_commands (id, device_id, type, status, expires_at, created_at) VALUES ('cmd_cron_exp', ?, 'refresh_manifest', 'pending', '2020-01-01T00:00:00.000Z', '2020-01-01T00:00:00.000Z')", [dev!.id]);
+    for (const t of ['2026-11-30T10:05:00Z', '2026-11-30T10:10:00Z', '2026-11-30T02:15:00Z']) await w.apiScheduled(t);
+    expect((await w.rt.db.query<{ status: string }>("SELECT status FROM device_commands WHERE id = 'cmd_cron_exp'"))[0]?.status, 'api cron -> GATEWAY_CRON -> sweepCommands').toBe('expired');
     await w.gwScheduled('* * * * *');
     await new Promise((r) => setTimeout(r, 500));
     expect((await w.rt.db.query('SELECT 1 FROM kv_counters WHERE k = ?', ['test:expired'])).length).toBe(0);

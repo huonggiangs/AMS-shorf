@@ -24,7 +24,7 @@ const dec = new TextDecoder();
 const enc = new TextEncoder();
 
 /** Khoang toi thieu giua hai lan hoi D1 tu nhip ping cua TV (chong TV loi ping day dac gay tai D1). */
-const PING_CHECK_MS = 15_000;
+const PING_CHECK_MS = 60_000; // TV ping 30 s; hoi D1 moi 60 s (truoc 15 s => moi ping): thu hoi/dat lai co hieu luc trong <= ~60 s; van < ONLINE_WINDOW_MS (120 s) cua trang quan tri
 
 /**
  * Logic một phòng (một TV + tối đa MAX_PHONES điện thoại), không phụ thuộc Cloudflare để kiểm thử.
@@ -98,7 +98,7 @@ export class RoomCore {
       await this.store.delete('peers');
       for (const ph of this.phones()) this.kick(ph, 'REVOKED');
     } else if (m.kind === 'ping') {
-      // moi ~15 giay hoi chinh sach (D1): thu hoi / dat lai tu trang quan tri co hieu luc o day; dong thoi cap nhat hien dien
+      // moi ~60 giay hoi chinh sach (D1): thu hoi / dat lai tu trang quan tri co hieu luc o day; dong thoi cap nhat hien dien
       const t = this.now();
       if (t - this.lastCheck >= PING_CHECK_MS) {
         this.lastCheck = t;

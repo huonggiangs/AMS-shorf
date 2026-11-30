@@ -52,8 +52,8 @@ export class SqlRoomPolicy implements RoomPolicy {
   }
 
   async heartbeat(roomId: string, nowMs: number): Promise<RoomState> {
-    await this.db.run('UPDATE control_rooms SET tv_online = 1, last_seen_at = ? WHERE room_id = ?', [iso(nowMs), roomId]);
-    const r = await this.row(roomId);
+    // MOT cau (UPDATE ... RETURNING) thay cho UPDATE + SELECT: nua so luot D1 moi lan kiem tra (Workers Free). Hang chua co => khong dong tra ve.
+    const r = (await this.db.query<{ revoked: number; reset_gen: number }>('UPDATE control_rooms SET tv_online = 1, last_seen_at = ? WHERE room_id = ? RETURNING revoked, reset_gen', [iso(nowMs), roomId]))[0];
     return { revoked: !!r?.revoked, resetGen: r?.reset_gen ?? 0 };
   }
 

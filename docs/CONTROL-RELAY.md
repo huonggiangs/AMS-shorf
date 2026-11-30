@@ -33,7 +33,7 @@ Hàng được tạo khi một TV xác thực thành công lần đầu (audit `
 
 | Cột | Ý nghĩa |
 |---|---|
-| `plan_active`, `plan_until` | Gói đang bật và hạn (NULL = không giới hạn). Kiểm khi điện thoại xác thực và mỗi ~15 giây theo nhịp ping của TV (hết hạn giữa chừng thì ngắt điện thoại). |
+| `plan_active`, `plan_until` | Gói đang bật và hạn (NULL = không giới hạn). Kiểm khi điện thoại xác thực và mỗi ~60 giây (PING_CHECK_MS) theo nhịp ping của TV (hết hạn giữa chừng thì ngắt điện thoại). |
 | `revoked` | 1 = chặn cả TV lẫn điện thoại (`REVOKED`). |
 | `reset_gen` | Admin tăng lên để buộc ghép lại: DO xóa khóa TV đã nhớ + danh sách điện thoại, ngắt phiên. |
 | `tv_online`, `last_seen_at` | Do DO ghi (xác thực, ping, đóng). Trang quản trị coi TV ngoại tuyến nếu quá 120 giây không có nhịp. |
@@ -66,4 +66,4 @@ Kiểm tra sau deploy (cần một TV thật hoặc công cụ WebSocket): kết
 ## Giới hạn đã biết
 
 - Chưa chạy thật trên Cloudflare từ môi trường phát triển: kiểm thử gồm logic phòng (`RoomCore`), chính sách trên schema D1/SQLite thật, API quản trị và giao diện; lớp DO/WebSocket Hibernation chỉ qua `tsc`.
-- Chi phí: mỗi phòng một DO; WebSocket Hibernation không tính thời gian nhàn rỗi, nhưng mỗi nhịp ping 30 giây của TV là một yêu cầu đến DO và ~1 lần ghi D1 mỗi 15 giây khi có ping.
+- Chi phí: mỗi phòng một DO; WebSocket Hibernation không tính thời gian nhàn rỗi, nhưng mỗi nhịp ping 30 giây của TV là một yêu cầu đến DO và ~1 lần ghi D1 mỗi 60 giây khi có ping (một câu UPDATE ... RETURNING).

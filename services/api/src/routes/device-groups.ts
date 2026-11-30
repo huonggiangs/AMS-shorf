@@ -159,7 +159,8 @@ async function presentDevices(c: Ctx, rows: DevRow[]) {
   await Promise.all(rows.map(async (d) => {
     const v = await rt.kv.get(`hbnext:${d.id}`).catch(() => null);
     const m = v ? /^(\d+):(\d+)$/.exec(v) : null;
-    if (m) hb.set(d.id, { last: new Date(Number(m[1])).toISOString(), next: new Date(Number(m[2])).toISOString() });
+    // gia tri cu (thiet bi ranh chi duoc ghi lai theo HBNEXT_REFRESH_S tren Workers Free): nhip ke tiep da qua thi coi nhu chua biet
+    if (m && Number(m[2]) >= rt.clock.now().getTime()) hb.set(d.id, { last: new Date(Number(m[1])).toISOString(), next: new Date(Number(m[2])).toISOString() });
   }));
   return rows.map((d) => {
     const k = last.get(d.id);
