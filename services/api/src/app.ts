@@ -24,6 +24,7 @@ import { customerRoutes } from './routes/customers.js';
 import { dashboardRoutes } from './routes/dashboard.js';
 import { deviceRoutes } from './routes/devices.js';
 import { deviceGroupRoutes, locationRoutes } from './routes/device-groups.js';
+import { controlRoutes } from './routes/control.js';
 import { historyRoutes, portalHistoryRoutes } from './routes/history.js';
 import { portalViewReportRoutes, viewReportRoutes } from './routes/views-report.js';
 import { itemsReportRoutes, portalItemsReportRoutes } from './routes/items-report.js';
@@ -110,6 +111,7 @@ export function createApp(rt: Runtime, opts: AppOptions = {}): Hono<AppEnv> {
   const admin = new Hono<AppEnv>();
   admin.route('/devices', deviceRoutes());
   admin.route('/device-groups', deviceGroupRoutes());
+  admin.route('/control', controlRoutes());
   admin.route('/locations', locationRoutes());
   admin.route('/campaigns', campaignRoutes(false));
   admin.route('/customers', customerRoutes());

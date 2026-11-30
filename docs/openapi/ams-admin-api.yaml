@@ -30,6 +30,7 @@ tags:
   - name: compliance
   - name: contract-docs
   - name: contracts
+  - name: control
   - name: customers
   - name: dashboard
   - name: device-groups
@@ -3544,6 +3545,220 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractRender"
+        4XX:
+          $ref: "#/components/responses/Error"
+        5XX:
+          $ref: "#/components/responses/Error"
+      security:
+        - cookieAuth: []
+          csrfToken: []
+  /admin/v1/control/audit:
+    get:
+      operationId: adminGetControlAudit
+      tags:
+        - control
+      summary: GET /admin/v1/control/audit
+      parameters: []
+      x-ams-permission:
+        module: devices
+        action: view
+      x-ams-source: services/api/src/routes/control.ts:134
+      description: |-
+        Quyền cần có: mô-đun `devices`, hành động `view` (kiểm ở máy chủ; ma trận mặc định ở packages/config/src/rbac.ts).
+
+        Chỉ tài khoản nội bộ.
+
+        Hình dạng phản hồi chưa có schema zod dùng chung; xem mã nguồn route.
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericObject"
+        4XX:
+          $ref: "#/components/responses/Error"
+        5XX:
+          $ref: "#/components/responses/Error"
+      security:
+        - cookieAuth: []
+  /admin/v1/control/rooms:
+    get:
+      operationId: adminGetControlRooms
+      tags:
+        - control
+      summary: GET /admin/v1/control/rooms
+      parameters: []
+      x-ams-permission:
+        module: devices
+        action: view
+      x-ams-source: services/api/src/routes/control.ts:69
+      description: |-
+        Quyền cần có: mô-đun `devices`, hành động `view` (kiểm ở máy chủ; ma trận mặc định ở packages/config/src/rbac.ts).
+
+        Chỉ tài khoản nội bộ.
+
+        Hình dạng phản hồi chưa có schema zod dùng chung; xem mã nguồn route.
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericObject"
+        4XX:
+          $ref: "#/components/responses/Error"
+        5XX:
+          $ref: "#/components/responses/Error"
+      security:
+        - cookieAuth: []
+  /admin/v1/control/rooms/{id}:
+    get:
+      operationId: adminGetControlRoomsById
+      tags:
+        - control
+      summary: GET /admin/v1/control/rooms/{id}
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      x-ams-permission:
+        module: devices
+        action: view
+      x-ams-source: services/api/src/routes/control.ts:86
+      description: |-
+        Quyền cần có: mô-đun `devices`, hành động `view` (kiểm ở máy chủ; ma trận mặc định ở packages/config/src/rbac.ts).
+
+        Chỉ tài khoản nội bộ.
+
+        Hình dạng phản hồi chưa có schema zod dùng chung; xem mã nguồn route.
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericObject"
+        4XX:
+          $ref: "#/components/responses/Error"
+        5XX:
+          $ref: "#/components/responses/Error"
+      security:
+        - cookieAuth: []
+    patch:
+      operationId: adminPatchControlRoomsById
+      tags:
+        - control
+      summary: PATCH /admin/v1/control/rooms/{id}
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      x-ams-permission:
+        module: devices
+        action: write
+      x-ams-source: services/api/src/routes/control.ts:89
+      description: |-
+        Quyền cần có: mô-đun `devices`, hành động `write` (kiểm ở máy chủ; ma trận mặc định ở packages/config/src/rbac.ts).
+
+        Chỉ tài khoản nội bộ.
+
+        Hình dạng phản hồi chưa có schema zod dùng chung; xem mã nguồn route.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminPatchControlRoomsByIdRequest"
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericObject"
+        4XX:
+          $ref: "#/components/responses/Error"
+        5XX:
+          $ref: "#/components/responses/Error"
+      security:
+        - cookieAuth: []
+          csrfToken: []
+  /admin/v1/control/rooms/{id}/reset:
+    post:
+      operationId: adminPostControlRoomsByIdReset
+      tags:
+        - control
+      summary: POST /admin/v1/control/rooms/{id}/reset
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      x-ams-permission:
+        module: devices
+        action: write
+      x-ams-source: services/api/src/routes/control.ts:122
+      description: |-
+        Quyền cần có: mô-đun `devices`, hành động `write` (kiểm ở máy chủ; ma trận mặc định ở packages/config/src/rbac.ts).
+
+        Chỉ tài khoản nội bộ.
+
+        Hình dạng phản hồi chưa có schema zod dùng chung; xem mã nguồn route.
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericObject"
+        4XX:
+          $ref: "#/components/responses/Error"
+        5XX:
+          $ref: "#/components/responses/Error"
+      security:
+        - cookieAuth: []
+          csrfToken: []
+  /admin/v1/control/rooms/{id}/revoke:
+    post:
+      operationId: adminPostControlRoomsByIdRevoke
+      tags:
+        - control
+      summary: POST /admin/v1/control/rooms/{id}/revoke
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      x-ams-permission:
+        module: devices
+        action: write
+      x-ams-source: services/api/src/routes/control.ts:110
+      description: |-
+        Quyền cần có: mô-đun `devices`, hành động `write` (kiểm ở máy chủ; ma trận mặc định ở packages/config/src/rbac.ts).
+
+        Chỉ tài khoản nội bộ.
+
+        Hình dạng phản hồi chưa có schema zod dùng chung; xem mã nguồn route.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminPostControlRoomsByIdRevokeRequest"
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericObject"
         4XX:
           $ref: "#/components/responses/Error"
         5XX:
@@ -12168,6 +12383,20 @@ components:
       required:
         - items
       additionalProperties: true
+    AdminPatchControlRoomsByIdRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        plan_active:
+          type: boolean
+        plan_until:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+      additionalProperties: false
     AdminPatchDeviceGroupsByIdRequest:
       type: object
       additionalProperties: {}
@@ -13247,6 +13476,13 @@ components:
         - customer_id
         - value_vnd
       additionalProperties: true
+    AdminPostControlRoomsByIdRevokeRequest:
+      type: object
+      properties:
+        revoked:
+          type: boolean
+          default: true
+      additionalProperties: false
     AdminPostCustomersRequest:
       type: object
       properties:

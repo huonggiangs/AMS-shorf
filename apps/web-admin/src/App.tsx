@@ -17,6 +17,7 @@ const pages = {
   devices: lazy(() => import('./pages/Devices')),
   deviceGroups: lazy(() => import('./pages/DeviceGroups')),
   locations: lazy(() => import('./pages/Locations')),
+  control: lazy(() => import('./pages/Control')),
   tvexp: lazy(() => import('./pages/TvExperience')),
   ads: lazy(() => import('./pages/Campaigns')),
   customers: lazy(() => import('./pages/Customers')),
