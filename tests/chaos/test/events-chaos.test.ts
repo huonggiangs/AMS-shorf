@@ -1,7 +1,7 @@
 // CHAOS su kien -> chi tieu: thiet bi (mang khong dang tin) -> gateway -> queue -> ingest-consumer -> vi/so cai.
 // Bat bien sau khi he thong yen: khong mat su kien da duoc 202, khong ghi trung, khong tru kep/mat tien, so cai == cache vi, manifest nhat quan.
 import { describe, expect, it } from 'vitest';
-import { Dev, createWorld, settle, settleMoney, snapshot, violations, num, type World } from '../src/world.js';
+import { Dev, createWorld, replayDeadLetters, settle, settleMoney, snapshot, violations, num, type World } from '../src/world.js';
 import { flaky, lossy, mulberry32, type FaultConfig, type NetConfig } from '../src/faults.js';
 import { newAcked, runLoad, pushBatch, makeBatch } from '../src/driver.js';
 import { seeds } from '../src/seeds.js';
@@ -58,9 +58,8 @@ describe.each(DIALECTS)('chaos su kien (%s)', (dialect) => {
         nets.forEach((n) => (n.clean = true));
         await gwF.flushQueue();
         await settle(w);
-        const dead = (w.rt.queue as { dead: { topic: string; msg: unknown }[] }).dead.splice(0);
+        const dead = { length: await replayDeadLetters(w) }; // van hanh phat lai DLQ (hang doi + dead-letter cua consumer)
         if (process.env['CHAOS_DEBUG']) console.warn(`[chaos] ${sc.name} seed=${seed} dead=${dead.length} injected=${JSON.stringify(gwF.injected)}`);
-        for (const m of dead) await w.rt.queue.send(m.topic, m.msg); // van hanh phat lai DLQ
         await settleMoney(w);
         const v = await violations(w, acked);
         injectedBy.set(sc.name, (injectedBy.get(sc.name) ?? 0) + gwF.injected.db + gwF.injected.kv + gwF.injected.queue + nets.reduce((a, n) => a + n.stats.dropReq + n.stats.dropResp + n.stats.dup, 0));
@@ -98,7 +97,7 @@ describe('chaos: het ngan sach duoi tai dong thoi', () => {
       F.armed = false;
       await F.flushQueue();
       await settle(w);
-      for (const m of (w.rt.queue as { dead: { topic: string; msg: unknown }[] }).dead.splice(0)) await w.rt.queue.send(m.topic, m.msg);
+      await replayDeadLetters(w);
       await settleMoney(w);
       const info = `seed=${seed} loi=${JSON.stringify(F.injected)}`;
       const s = await snapshot(w);
@@ -112,7 +111,8 @@ describe('chaos: het ngan sach duoi tai dong thoi', () => {
       expect(s.wallet.reserved, info).toBe(0);
       expect(await violations(w, acked), info).toEqual([]);
       // manifest nhat quan: chien dich da dung bien mat khoi manifest sau khi cache het han (epoch da tang khi het ngan sach)
-      w.rt.clock.advance(20_000);
+      // Neu KV loi dung luc tang epoch (bumpManifest nuot loi theo thiet ke), manifest tu lam moi sau MANIFEST_BUILD_TTL_S (60 giay), nen cho qua han do (khong chi 20 giay).
+      w.rt.clock.advance(90_000);
       const man1 = (await devs[0]!.manifest()).json!;
       expect(man1.creatives, info).toEqual([]);
       expect(man1.schedule, info).toEqual([]);

@@ -372,7 +372,7 @@ Không ký, nội dung giống bản có ký, `Cache-Control: public, max-age=60
 
 ## 8. `POST /v1/events`
 
-Chữ ký thiết bị. Lô **tối đa 50 sự kiện** (`422 validation_failed` nếu 0 hoặc >50), thân tối đa 16 KB. Tối đa 30 lô/phút/thiết bị.
+Chữ ký thiết bị. Lô **tối đa 50 sự kiện** (`422 validation_failed` nếu 0 hoặc >50), thân tối đa 32 KB. Tối đa 30 lô/phút/thiết bị.
 
 ```json
 {"events":[{"type":"impression","event_id":"01a1ce94-a9e4-7c60-9c56-c7b87bc4c491","ts":"2026-11-12T07:06:51.748Z","campaign_id":"01M7799CBSK3S99KH0R0ZMB62R","creative_id":"01M7799CBSK3S99KH0R0ZMB62T","slot_id":"01M7799CBSK3S99KH0R0ZMB62S","vcr_pct":100,"played_ms":15000}]}
@@ -492,7 +492,7 @@ Phản hồi `200 {"ok":true,"stored":N}`. Giới hạn theo `device_id`: **60 l
 | Đăng ký | 20 lần/giờ/IP |
 | Xin mã ghép đôi | 6 lần/giờ/thiết bị |
 | Heartbeat tối thiểu giữa hai lần | 5 giây |
-| Lô sự kiện | 30 lô/phút/thiết bị; <=50 sự kiện/lô; <=16 KB |
+| Lô sự kiện | 30 lô/phút/thiết bị; <=50 sự kiện/lô; <=32 KB |
 | Thân heartbeat | <=2 KB (mục tiêu <512 B) |
 | Trần impression hợp lệ | 120/thiết bị/giờ |
 | Nhật ký `/v1/logs` | <=8 KB, <=100 dòng; 60 lần/giờ và 5000 dòng/ngày/thiết bị |

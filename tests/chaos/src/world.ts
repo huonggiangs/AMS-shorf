@@ -4,7 +4,8 @@ import { createTestRuntime, type Runtime, type TestRuntime } from '@ams/runtime'
 import { createGateway, redeemPairingCode, type Gateway, type GatewayOptions } from '@ams/edge-gateway';
 import { seedAdFixture, signRequest, generateEd25519KeyPair, type AdFixture } from '@ams/edge-gateway/testing';
 import type { Manifest } from '@ams/edge-gateway/protocol';
-import { createIngestConsumer, type IngestConsumer } from '@ams/ingest-consumer';
+import { createIngestConsumer, DEAD_LETTER_TOPIC, type IngestConsumer } from '@ams/ingest-consumer';
+import { INGEST_TOPIC } from '@ams/ingest-consumer/contract';
 import { applyBalance, createFinanceCore, createSpendFn, reconcileLedger, settleSpendRemainders } from '@ams/payments';
 import { uuidv7 } from '@ams/shared';
 
@@ -145,6 +146,23 @@ export function impression(w: World, o: { camp?: number; cr?: number; vcr?: numb
 export async function settle(w: World): Promise<void> {
   await w.rt.queue.drain();
   await w.gw.flush();
+}
+/**
+ * Van hanh phat lai hang doi chet (DLQ): (1) tin MemoryQueue het luot giao (`dead`), (2) tin consumer tu chuyen sang topic dead-letter
+ * (ingest.events.dead, sau maxAttempts lan loi) -> gui lai vao ingest.events. Moi buoc consumer idempotent nen phat lai an toan.
+ * Tra ve so tin da phat lai. Moi tin dead-letter chi phat lai mot lan (theo vi tri trong `sent`).
+ */
+const replayed = new WeakMap<object, number>();
+export async function replayDeadLetters(w: World): Promise<number> {
+  const q = w.rt.queue as unknown as { dead: { topic: string; msg: unknown }[]; sent: { topic: string; msg: unknown }[] };
+  let n = 0;
+  for (const m of q.dead.splice(0)) { await w.rt.queue.send(m.topic, m.msg); n++; }
+  const from = replayed.get(q) ?? 0;
+  const dl = q.sent.slice(from).filter((s) => s.topic === DEAD_LETTER_TOPIC);
+  replayed.set(q, q.sent.length);
+  for (const s of dl) { await w.rt.queue.send(INGEST_TOPIC, (s.msg as { msg: unknown }).msg); n++; }
+  await w.rt.queue.drain();
+  return n;
 }
 export async function settleMoney(w: World): Promise<void> {
   await settle(w);

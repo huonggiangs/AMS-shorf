@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { enqueueOutbox, processOutbox, outboxStats, type OutboxHandlers } from '@ams/runtime';
 import { createSpendFn, settleSpendRemainders, reconcileLedger, type ImpressionSpendRequest } from '@ams/payments';
-import { enqueueCommand } from '@ams/edge-gateway';
+import { enqueueCommand, sweepCommands } from '@ams/edge-gateway';
 import { Dev, createWorld, num, MICRO } from '../src/world.js';
 import { flaky, lossy, mulberry32, InjectedFault } from '../src/faults.js';
 import { seeds } from '../src/seeds.js';
@@ -137,8 +137,12 @@ describe('device_commands: giao lai + ack qua mang khong dang tin', () => {
         const cmds = ((await (await d.call('POST', '/v1/heartbeat', { state: 1 })).json()).commands ?? []) as { id: string }[];
         if (cmds.length) await d.call('POST', '/v1/commands/ack', { acks: cmds.map((c) => ({ id: c.id, status: 'ok' })) });
       }
-      const fin = await w.rt.db.query<{ status: string }>('SELECT status FROM device_commands WHERE device_id = ?', [d.id]);
-      expect(fin.map((r) => r.status).filter((s) => s !== 'acked'), 'tat ca lenh phai acked ' + info).toEqual([]);
+      // Giao toi da MAX_DELIVERIES (10) lan: lenh khong ack kip (mang mat >50%) khong con duoc giao lai, quet dinh ky (cron) danh dau `failed`/max_deliveries.
+      // Bat bien: moi lenh hoac da acked, hoac (da het 10 luot giao va bi quet thanh failed) — khong con lenh nao ket o pending/delivered.
+      await sweepCommands(w.rt);
+      const fin = await w.rt.db.query<{ status: string; result: string | null; deliveries: unknown }>('SELECT status, result, deliveries FROM device_commands WHERE device_id = ?', [d.id]);
+      const bad = fin.filter((r) => !(r.status === 'acked' || (r.status === 'failed' && r.result === 'max_deliveries' && num(r.deliveries) >= 10)));
+      expect(bad.map((r) => r.status), 'lenh phai acked hoac failed(max_deliveries) sau khi het luot giao ' + info).toEqual([]);
     } finally {
       await w.close();
     }

@@ -119,7 +119,10 @@ describe('chuong trinh phat song noi bo qua API', () => {
     expect(r1.status).toBe(422);
     expect(r1.body.error.code).toBe('media_in_campaign');
 
-    const wide = await libraryMedia({ w: 1920, h: 1080 });
+    // Hop dong tu 5fa4b14: man thang may nhan ca tep ngang 16:9 (vung chia 2/3), nen 1920x1080 hop le; ti le khac (vuong) van bi tu choi.
+    const landscape = await libraryMedia({ w: 1920, h: 1080 });
+    expect((await content.json('POST', '/admin/v1/broadcast', { name: 'Ngang 16:9', target_type: 'elevator', creative_ids: [landscape] })).status).toBe(201);
+    const wide = await libraryMedia({ w: 1080, h: 1080 });
     const r2 = await content.json('POST', '/admin/v1/broadcast', { name: 'Sai ti le', target_type: 'elevator', creative_ids: [wide] });
     expect(r2.status).toBe(422);
     expect(r2.body.error.code).toBe('creative_size_mismatch');

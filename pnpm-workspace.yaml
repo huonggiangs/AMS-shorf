@@ -4,6 +4,7 @@ packages:
   - "services/*"
   - "tools/*"
   - "tests/*"
+  - "integrations/*"
 onlyBuiltDependencies:
   - "@embedded-postgres/linux-x64"
   - "@embedded-postgres/darwin-arm64"

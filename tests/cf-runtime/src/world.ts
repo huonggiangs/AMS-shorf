@@ -4,11 +4,12 @@
 // Phia Node dung CloudflareRuntime tren CHINH cac binding do (cung D1/KV/R2) de gieo du lieu va doi chieu.
 import { Miniflare, type WorkerOptions } from 'miniflare';
 import { unstable_getMiniflareWorkerOptions } from 'wrangler';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createCloudflareRuntime, type CloudflareRuntime } from '@ams/runtime/cloudflare';
 import { generateEd25519KeyPair, seedAdFixture, signRequest, type AdFixture } from '@ams/edge-gateway/testing';
 import { applyBalance, createFinanceCore, reconcileLedger, settleSpendRemainders } from '@ams/payments';
+import { seed } from '@ams/db';
 import { uuidv7 } from '@ams/shared';
 import { redeemPairingCode } from '@ams/edge-gateway';
 import { PERSIST, ROOT } from './global-setup.js';
@@ -224,8 +225,10 @@ export async function moneyViolations(w: World, m: Money, acked: Map<string, Set
   if (missing.length) v.push(`MAT ${missing.length} su kien da nhan 202`);
   if (s.rows.length !== all.size) v.push(`so dong hop le ${s.rows.length} != so event_id hop le da ack ${all.size}`);
   if (s.hourly !== s.rows.length) v.push(`impression_hourly ${s.hourly} != ${s.rows.length}`);
+  // Chi xet khach cua kich ban nay: D1 dung chung voi cac tep test khac (vd api.test gieo seedAdFixture voi chien dich 'reserved' khong qua tai chinh), lech cua chung khong phai loi cua kich ban.
   const rec = await reconcileLedger(w.rt);
-  if (rec.mismatches.length) v.push('reconcileLedger lech: ' + JSON.stringify(rec.mismatches));
+  const mine = rec.mismatches.filter((x) => x.customer_id === m.customerId);
+  if (mine.length) v.push('reconcileLedger lech: ' + JSON.stringify(mine));
   const sumSpent = s.campaigns.reduce((a, c) => a + c.spent, 0);
   if (sumSpent !== s.wallet.spent) v.push(`tong spent chien dich ${sumSpent} != vi.spent ${s.wallet.spent}`);
   if (s.ledgerSpend !== s.wallet.spent) v.push(`so cai spend ${s.ledgerSpend} != vi.spent ${s.wallet.spent}`);
@@ -245,4 +248,19 @@ export function impression(m: Money, o: { camp?: number; id?: string; ageMs?: nu
   const c = m.fixture.campaigns[o.camp ?? 0]!;
   const t = Date.now() - (o.ageMs ?? 5000) - (seq++ % 997);
   return { type: 'impression', event_id: o.id ?? uuidv7(t), ts: new Date(t).toISOString(), campaign_id: c.id, creative_id: c.creatives[0]!.id, slot_id: c.slotId, vcr_pct: 100, played_ms: 15000 };
+}
+
+/**
+ * Gieo du lieu demo MOT LAN cho ca phien test (Miniflare + D1 dung chung giua cac tep, moi tep nap module rieng).
+ * seed() bo qua khi da co tenant va khi do KHONG tra lai tai khoan/mat khau, nen tep dau tien luu ket qua ra dia; cac tep sau doc lai.
+ */
+export async function seedOnce(w: World, opts: Parameters<typeof seed>[1] = {}): Promise<Awaited<ReturnType<typeof seed>>> {
+  const f = join(PERSIST, 'seed-result.json');
+  const r = await seed(w.rt, { log: false, ...opts });
+  if (!r.skipped) {
+    writeFileSync(f, JSON.stringify(r));
+    return r;
+  }
+  if (!existsSync(f)) throw new Error('CSDL da duoc gieo nhung khong co seed-result.json: chay tep api.test.ts truoc (xem vitest.config.ts)');
+  return JSON.parse(readFileSync(f, 'utf8')) as Awaited<ReturnType<typeof seed>>;
 }

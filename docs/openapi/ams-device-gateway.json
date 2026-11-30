@@ -1071,7 +1071,7 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "Token sai/hết hạn"
           },
           "404": {
             "description": "Không có"

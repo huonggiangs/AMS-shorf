@@ -19,10 +19,11 @@ export interface InProcessEnv {
 
 /**
  * Gateway + consumer + CSDL TRONG BO NHO trong cung tien trinh, goi thang app.request (khong mang).
- * HB_MIN_GAP_S=0 vi sim khong ngu that giua cac heartbeat.
+ * HB_MIN_GAP_S=0 vi sim khong ngu that giua cac heartbeat. GW_CAPACITY_RPS rat lon: sim trong tien trinh ban nhanh hon nhieu so voi thiet bi that
+ * (>700 req/s), nen mac dinh cong suat 700 khien gateway shed 503 va test luong day du roi ngau nhien theo toc do may; test giam tai tu truyen env rieng.
  */
 export async function createInProcessEnv(o: { dialect?: 'sqlite' | 'postgres'; fixture?: FixtureOpts; gateway?: GatewayOptions; env?: Record<string, string> } = {}): Promise<InProcessEnv> {
-  const rt = await createTestRuntime({ dialect: o.dialect ?? 'sqlite', env: { HB_MIN_GAP_S: '0', MEDIA_PUBLIC_URL: 'https://media.sim.test', REGISTER_LIMIT_PER_HOUR: '1000000', EVENTS_LIMIT_PER_MIN: '1000000', ...o.env } });
+  const rt = await createTestRuntime({ dialect: o.dialect ?? 'sqlite', env: { HB_MIN_GAP_S: '0', GW_CAPACITY_RPS: '100000000', MEDIA_PUBLIC_URL: 'https://media.sim.test', REGISTER_LIMIT_PER_HOUR: '1000000', EVENTS_LIMIT_PER_MIN: '1000000', ...o.env } });
   const fixture = await seedAdFixture(rt, { campaigns: 3, creativesPerCampaign: 2, ...o.fixture });
   const gw = createGateway(rt, o.gateway);
   const spends: SpendRequest[] = [];

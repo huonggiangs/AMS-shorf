@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ed25519Sign, canonicalRequest, sha256Hex } from '@ams/shared';
 import { ERROR_CODES } from '@ams/edge-gateway/protocol';
 import { enqueueCommand } from '@ams/edge-gateway';
+import { attestForTest } from '@ams/edge-gateway/testing';
 import { Dev, createWorld, impression, settleMoney, snapshot, type World } from '../src/world.js';
 
 let w: World;
@@ -384,6 +385,9 @@ describe('manifest', () => {
       await w2.rt.db.run('INSERT INTO creative_security (creative_id, content_version, approved_version, approved_hash, updated_at) VALUES (?,?,?,?,?)', [c1!.id, 2, 1, 'h', at]); // doi sau duyet
       await w2.rt.db.run('INSERT INTO creative_security (creative_id, content_version, approved_version, approved_hash, updated_at) VALUES (?,?,?,?,?)', [c2!.id, 3, 3, 'h', at]); // khop
       await w2.rt.db.run('INSERT INTO creative_security (creative_id, content_version, approved_version, approved_hash, updated_at) VALUES (?,?,?,?,?)', [c3!.id, 5, null, null, at]); // du lieu cu
+      // 0029: creative chi phat khi co cam ket phap ly hieu luc CUNG phien ban noi dung (content_version); fixture chi cam ket phien ban 1
+      await attestForTest(w2.rt, c2!.id, { contentVersion: 3 });
+      await attestForTest(w2.rt, c3!.id, { contentVersion: 5 });
       const d = await Dev.create(w2);
       const ids = ((await d.manifest()).json! as any).creatives.map((c: any) => c.id);
       expect(ids).not.toContain(c1!.id);
@@ -435,12 +439,12 @@ describe('events', () => {
       await w2.close();
     }
   });
-  it('lo 0 hoac >50 su kien -> 422; than >16 KB -> 413; khong phai JSON -> 400', async () => {
+  it('lo 0 hoac >50 su kien -> 422; than >32 KB -> 413 (MAX_EVENTS_BODY_BYTES, nang tu 16 KB o 6ece4b0 de chua item_impression); khong phai JSON -> 400', async () => {
     const d = await Dev.create(w);
     await expectError(await d.events([]), 422, 'validation_failed');
     await expectError(await d.events(Array.from({ length: 51 }, () => impression(w))), 422, 'validation_failed');
     expect((await d.events(Array.from({ length: 50 }, () => impression(w)))).status).toBe(202);
-    await expectError(await d.call('POST', '/v1/events', undefined, { raw: 'x'.repeat(17 * 1024) }), 413, 'payload_too_large');
+    await expectError(await d.call('POST', '/v1/events', undefined, { raw: 'x'.repeat(33 * 1024) }), 413, 'payload_too_large');
     await expectError(await d.call('POST', '/v1/events', undefined, { raw: 'nope' }), 400, 'bad_request');
   });
   it('tu choi tung su kien voi dung ly do (rejected[].reason), khong luu, khong tinh tien', async () => {

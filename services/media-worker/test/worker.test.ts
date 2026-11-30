@@ -123,7 +123,7 @@ describe.skipIf(!hasFf)('ffmpeg that', () => {
     expect(out).not.toBeNull();
     const p = await new FfmpegTools().probe(out!, 'mp4');
     expect(p).toMatchObject({ codec: 'h264', width: 1080, height: 1920, hasAudio: false });
-  });
+  }, 60_000); // ffmpeg that (tao + chuyen ma 11 giay 1080x1920): mac dinh 5 giay khong du khi may tai nang (chay song song pnpm -r test)
 
   it('anh PNG that -> webp; tep gia mao (magic PNG, ruot rac) bi tu choi', async () => {
     const png = gen('in.png', ['-f', 'lavfi', '-i', 'testsrc=size=1920x1080', '-frames:v', '1']);

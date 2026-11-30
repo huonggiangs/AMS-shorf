@@ -1,8 +1,7 @@
 // vol-fix: lenh am luong tren workerd THAT: web (api Worker) -> D1 -> gateway Worker (heartbeat) -> thiet bi ao ky Ed25519 -> ack -> web.
 import { describe, expect, it } from 'vitest';
-import { seed } from '@ams/db';
 import { totp } from '@ams/shared';
-import { Dev, getWorld, type World } from '../src/world.js';
+import { Dev, getWorld, seedOnce, type World } from '../src/world.js';
 
 const cookiesOf = (r: Response) => r.headers.getSetCookie().map((c) => c.split(';')[0]!);
 async function adminSession(w: World, email: string, password: string, totpSecret: string) {
@@ -27,7 +26,7 @@ async function adminSession(w: World, email: string, password: string, totpSecre
 describe('am luong tren workerd', () => {
   it('TV da ghep + thang may da cap quyen: set_volume qua heartbeat, ack kem ket qua, web thay "acked" + huy hieu caps + ETA', async () => {
     const w = await getWorld();
-    const s = await seed(w.rt, { log: false, deviceCount: 1 });
+    const s = await seedOnce(w, { deviceCount: 1 });
     const adm = s.credentials.find((c) => c.role === 'super_admin' && c.status === 'active')!;
     const api = await adminSession(w, adm.email, adm.password!, adm.totpSecret!);
     const tv = await Dev.create(w, { kind: 'tv' }); // da ghep ma

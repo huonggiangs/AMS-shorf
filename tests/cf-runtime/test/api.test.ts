@@ -1,10 +1,9 @@
 // Worker api tren workerd: dang nhap admin (scrypt + TOTP that), upload creative (presign + R2 cuc bo), outbox -> JOBS_QUEUE -> validator, cron.
 import { describe, expect, it } from 'vitest';
-import { seed } from '@ams/db';
 import { totp } from '@ams/shared';
 import { seedAdFixture } from '@ams/edge-gateway/testing';
 import { uuidv7 } from '@ams/shared';
-import { Dev, getWorld, seedMoney, waitFor, type World } from '../src/world.js';
+import { Dev, getWorld, seedMoney, seedOnce, waitFor, type World } from '../src/world.js';
 
 const png = (w: number, h: number) => {
   const be = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
@@ -42,7 +41,7 @@ let seeded: Awaited<ReturnType<typeof seed>> | null = null;
 describe('api Worker tren workerd', () => {
   it('dang nhap admin (mat khau scrypt tham so that + TOTP), chong replay TOTP, upload creative -> R2 -> validator -> clean', async () => {
     const w = await getWorld();
-    const s = await seed(w.rt, { log: false, deviceCount: 130 });
+    const s = await seedOnce(w, { deviceCount: 130 });
     seeded = s;
     const admin = s.credentials.find((c) => c.role === 'super_admin' && c.status === 'active')!;
     const ses = await adminSession(w, admin.email, admin.password!, admin.totpSecret!);

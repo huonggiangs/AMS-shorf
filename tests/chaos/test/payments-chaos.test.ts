@@ -7,7 +7,7 @@ import { hmacSha256Hex, uuidv7 } from '@ams/shared';
 import { mountFinance, reconcileLedger, saveSepayConfig, creditTopup, sweepActivations, mailOutboxHandlers } from '@ams/payments';
 import { processOutbox } from '@ams/runtime';
 type ImpressionRow = { ts: string; event_id: string; device_id: string; screen_id: string | null; campaign_id: string; creative_id: string; slot_id: string | null; partner_id: string | null; region_id: string | null; vcr_pct: number; valid: 0 | 1; reject_reason: string | null; revenue_micro_vnd: number; reward_vnd: number };
-import { createWorld, settleMoney, snapshot, violations, num, MICRO } from '../src/world.js';
+import { createWorld, replayDeadLetters, settleMoney, snapshot, violations, num, MICRO } from '../src/world.js';
 import { flaky, mulberry32, sleep } from '../src/faults.js';
 import { seeds } from '../src/seeds.js';
 
@@ -262,7 +262,7 @@ describe.each(DIALECTS)('nap tien dong thoi voi chi tieu + kich hoat tu dong (%s
       F.armed = false;
       await F.flushQueue();
       await w.rt.queue.drain();
-      for (const m of (w.rt.queue as { dead: { topic: string; msg: unknown }[] }).dead.splice(0)) await w.rt.queue.send(m.topic, m.msg);
+      await replayDeadLetters(w);
       await settleMoney(w);
       const info = `seed=${seed} loi=${JSON.stringify(F.injected)}`;
       const rec = await reconcileLedger(w.rt);
