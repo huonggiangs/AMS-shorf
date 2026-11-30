@@ -112,6 +112,8 @@ export function createGateway(rt: Runtime, opts: GatewayOptions = {}): Gateway {
   const flushSize = envInt(env, 'TELEMETRY_FLUSH_SIZE', 200);
   const publicManifest = env['MANIFEST_PUBLIC'] !== '0';
   const cmdRedeliverS = envInt(env, 'CMD_REDELIVER_S', 120);
+  const hbNextRefreshS = Math.max(0, envInt(env, 'HBNEXT_REFRESH_S', 0));
+  const hbNextWritten = new Map<string, number>();
   const pairedHbS = Math.max(0, envInt(env, 'HB_PAIRED_S', 0)) === 0 ? 0 : Math.max(30, envInt(env, 'HB_PAIRED_S', 0));
 
   // ----- bo dem telemetry: gop lo, khong qua Queue tung heartbeat -----
@@ -375,7 +377,6 @@ export function createGateway(rt: Runtime, opts: GatewayOptions = {}): Gateway {
     }
     if (hb.caps) await saveCaps(dev.id, hb.caps).catch((e) => console.error('[gateway] ghi caps loi:', safeErr(e)));
     // nhip ke tiep that (khong suy tu last_seen_at vi last_seen chi ghi moi >10 phut): web hien "thiet bi nhan lenh luc ~HH:MM"
-    await rt.kv.set(`hbnext:${dev.id}`, `${now.getTime()}:${now.getTime() + next * 1000}`, Math.ceil(next * 3 + 120)).catch(() => undefined);
     if (hb.volume !== undefined) {
       const vs = volSeen.get(dev.id);
       if (!vs || vs.v !== hb.volume || nowS - vs.at >= PROFILE_REFRESH_S) {
@@ -404,6 +405,15 @@ export function createGateway(rt: Runtime, opts: GatewayOptions = {}): Gateway {
     let commands: Delivered[] = [];
     if (hb.cmd_ack?.length) await ackCommands(rt, dev.id, hb.cmd_ack.map((id) => ({ id })));
     if (hb.cmd_ack?.length || (await hasCommandFlag(rt, dev.id))) commands = await takeDeliverable(rt, dev.id, cmdRedeliverS);
+    // Workers Free: KV chi 1.000 lan ghi/ngay. HBNEXT_REFRESH_S (mac dinh 0 = ghi moi heartbeat, nhu cu): > 0 thi thiet bi ranh (khong lenh giao, khong giam sat)
+    // chi ghi lai khi qua nguong nay; dang giao lenh / dang giam sat luon ghi (de trang web hien dung gio nhan lenh).
+    const hbKey = dev.id;
+    const lastHb = hbNextWritten.get(hbKey) ?? 0;
+    if (hbNextRefreshS === 0 || monitored || nowS - lastHb >= hbNextRefreshS || commands.length > 0) {
+      if (hbNextWritten.size >= 100_000) hbNextWritten.clear();
+      hbNextWritten.set(hbKey, nowS);
+      await rt.kv.set(`hbnext:${dev.id}`, `${now.getTime()}:${now.getTime() + next * 1000}`, Math.ceil(next * 3 + 120)).catch(() => undefined);
+    }
     // Signage Player (thang may/LED): hotline hien o man hinh logo + thong tin cap nhat app tu xa, cau hinh theo loai man (settings.signage_config)
     const sg = dev.screenType === 'tv' ? null : await manifests.signage(dev.screenType).catch(() => null);
     const minApp = sg?.min_app_version || cfg.min_app_version;

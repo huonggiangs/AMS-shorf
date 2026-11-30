@@ -12,9 +12,10 @@ import type { FinancePort } from './ports.js';
 import { opsTick } from './ops/index.js';
 import { streamRecheckTick } from './lib/video-link.js';
 import { billingDailyTick, billingFrequentTick } from './billing/jobs.js';
+import { runCronPlan } from './cron.js';
 
 // Kieu toi thieu cua Workers (tranh keo @cloudflare/workers-types vao goi api).
-interface ScheduledEvent { cron: string }
+interface ScheduledEvent { cron: string; scheduledTime?: number }
 interface ExecCtx { waitUntil(p: Promise<unknown>): void }
 type WorkerEnv = Record<string, unknown>;
 
@@ -42,6 +43,11 @@ function build(env: WorkerEnv): Ready {
   importer.subscribe();
   return { rt, app, media, importer, finance };
 }
+/** Goi cron cua Worker edge-gateway qua service binding (RPC WorkerEntrypoint). Thieu binding (local/test) thi bo qua. */
+async function callGatewayCron(env: WorkerEnv): Promise<void> {
+  const b = env['GATEWAY_CRON'] as { runCron?: () => Promise<unknown> } | undefined;
+  if (b && typeof b.runCron === 'function') await b.runCron();
+}
 const ready = (env: WorkerEnv): Ready => (cached ??= build(env));
 
 export default {
@@ -55,25 +61,49 @@ export default {
     }
     return ready(env).app.fetch(req, env);
   },
+  /**
+   * MOT cron duy nhat, moi 5 phut (xem cron.ts): Workers Free chi cho 5 cron trigger/tai khoan.
+   * Cron cua Worker edge-gateway (het han lenh, don bo dem, thong ke presence) duoc goi qua service binding GATEWAY_CRON (RPC), khong con cron rieng.
+   */
   async scheduled(event: ScheduledEvent, env: WorkerEnv, ctx: ExecCtx): Promise<void> {
     const r = ready(env);
-    // outbox: moi lan cron (thu lai viec dang do; duong chinh la xu ly ngay sau commit trong request). Mot Queue consumer co the goi sweepOutbox y het.
-    ctx.waitUntil(sweepOutbox(r.rt, r.finance).catch((e) => console.error('[api] outbox loi:', safeErr(e))));
-    ctx.waitUntil(sweepAutoApprove(r.rt).then(() => undefined, () => undefined)); // tep noi bo co quyen duyet, da qua quet
-    ctx.waitUntil(r.media.sweep(5).then(() => undefined, () => undefined)); // creative con 'pending' (mat tin nhan)
-    ctx.waitUntil(r.importer.sweep().then(() => undefined, () => undefined)); // nhap tu lien ket bi ket/loi tam thoi -> dat lai viec
-    ctx.waitUntil(sweepMultipart(r.rt).then(() => undefined, () => undefined)); // phien tai tung phan het han (> 3 gio) -> huy tren R2
-    ctx.waitUntil(sweepStaleUploads(r.rt).then(() => undefined, () => undefined)); // tep 'uploading' qua 1 gio (loi 413 cu...) -> 'can chinh sua'
-    ctx.waitUntil(streamRecheckTick(r.rt, { limit: 8 }).then(() => undefined, () => undefined)); // video dan link: kiem tra lai HEAD/Range toi da 1 lan/gio/creative, co SSRF guard
-    ctx.waitUntil(r.rt.kv.purgeExpiredCounters().then(() => undefined, () => undefined)); // don bo dem D1 het han
-    if (event.cron === '* * * * *') return; // cron moi phut chi de outbox + kiem tra creative
-    ctx.waitUntil(pruneOutboxAll(r.rt).then(() => undefined, () => undefined));
-    // p3-ops: kiem tra canh bao (moi 10 phut); don dep nhat ky cung luc job hang ngay
-    ctx.waitUntil(opsTick(r.rt, { prune: event.cron === '15 2 * * *' }));
-    // p4: thu lai hoa don dien tu (moi 10 phut) va job hang ngay (nhac no, hoa don dieu chinh, luu giu du lieu)
-    ctx.waitUntil((event.cron === '15 2 * * *' ? billingDailyTick(r.rt) : billingFrequentTick(r.rt)).then(() => undefined, () => undefined));
-    const fin = await r.finance();
-    if (fin.scheduled) ctx.waitUntil(fin.scheduled(r.rt, event.cron));
+    const nowMs = typeof event.scheduledTime === 'number' ? event.scheduledTime : Date.now();
+    const lastKey = 'cron:daily:last';
+    const safe = (p: Promise<unknown>) => p.then(() => undefined, () => undefined);
+    await runCronPlan(nowMs, {
+      getLastDaily: () => r.rt.kv.get(lastKey),
+      setLastDaily: (day) => r.rt.kv.set(lastKey, day, 3 * 86_400),
+      core: async () => {
+        await Promise.all([
+          // outbox: moi tick (thu lai viec dang do; duong chinh la xu ly ngay sau commit trong request). Mot Queue consumer co the goi sweepOutbox y het.
+          sweepOutbox(r.rt, r.finance).catch((e) => console.error('[api] outbox loi:', safeErr(e))),
+          safe(sweepAutoApprove(r.rt)), // tep noi bo co quyen duyet, da qua quet
+          safe(r.media.sweep(5)), // creative con 'pending' (mat tin nhan)
+          safe(r.importer.sweep()), // nhap tu lien ket bi ket/loi tam thoi -> dat lai viec
+          safe(sweepMultipart(r.rt)), // phien tai tung phan het han (> 3 gio) -> huy tren R2
+          safe(sweepStaleUploads(r.rt)), // tep 'uploading' qua 1 gio -> 'can chinh sua'
+          safe(streamRecheckTick(r.rt, { limit: 8 })), // video dan link: kiem tra lai toi da 1 lan/gio/creative, co SSRF guard
+          safe(r.rt.kv.purgeExpiredCounters()), // don bo dem D1 het han
+          safe(callGatewayCron(env)), // het han lenh thiet bi, don bo dem, thong ke presence (Worker edge-gateway)
+        ]);
+      },
+      tenMin: async () => {
+        await Promise.all([
+          safe(pruneOutboxAll(r.rt)),
+          safe(opsTick(r.rt, { prune: false })), // p3-ops: kiem tra canh bao
+          safe(billingFrequentTick(r.rt)), // p4: thu lai hoa don dien tu
+          (async () => { const fin = await r.finance(); if (fin.scheduled) await fin.scheduled(r.rt, '*/10 * * * *'); })().catch((e) => console.error('[api] finance 10 phut loi:', safeErr(e))),
+        ]);
+      },
+      daily: async () => {
+        await Promise.all([
+          safe(opsTick(r.rt, { prune: true })), // don dep nhat ky
+          safe(billingDailyTick(r.rt)), // nhac no, hoa don dieu chinh, luu giu du lieu
+          (async () => { const fin = await r.finance(); if (fin.scheduled) await fin.scheduled(r.rt, '15 2 * * *'); })().catch((e) => console.error('[api] finance hang ngay loi:', safeErr(e))),
+        ]);
+      },
+    });
+    void ctx;
   },
   async queue(batch: unknown, env: WorkerEnv): Promise<void> {
     const r = ready(env);

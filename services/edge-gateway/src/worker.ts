@@ -1,6 +1,6 @@
-// Cloudflare Worker: fetch (Hono), queue (consumer ams-ingest-<env>), scheduled (cron moi phut), Durable Object PresenceShard.
+// Cloudflare Worker: fetch (Hono), queue (consumer ams-ingest-<env>), scheduled (khong con cron rieng; api goi qua service binding), Durable Object PresenceShard.
 // CHUA chay that tren Cloudflare (khong co wrangler/tai khoan o day) — chi kiem tsc voi tsconfig.workers.json.
-import { DurableObject } from 'cloudflare:workers';
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import type {
   AnalyticsEngineDataset,
   D1Database,
@@ -119,6 +119,33 @@ function boot(env: Env): Booted {
   return booted;
 }
 
+/** Viec dinh ky cua gateway: xa bo dem telemetry, het han lenh thiet bi, don bo dem D1 het han, thong ke presence -> Analytics Engine. */
+export async function runGatewayCron(env: Env): Promise<void> {
+  const b = boot(env);
+  await Promise.all([
+    b.gw.flush().catch(() => undefined),
+    b.gw.sweep().then(() => undefined, () => undefined), // het han lenh thiet bi
+    b.rt.kv.purgeExpiredCounters().then(() => undefined, () => undefined), // don bo dem D1 het han (kv_counters)
+    presenceToAnalytics(env).catch(() => undefined),
+  ]);
+}
+
+async function presenceToAnalytics(env: Env): Promise<void> {
+  if (!env.EVENTS_AE) return;
+  const now = Math.floor(Date.now() / 1000);
+  const n = SHARDS(env);
+  const window = Math.round(Number(env['HB_PLAYING_S'] ?? 300) * 2.5);
+  const stats = await Promise.all(Array.from({ length: n }, (_, i) => env.PRESENCE.get(env.PRESENCE.idFromName(`shard-${i}`)).stats(now, window)));
+  stats.forEach((s, i) => env.EVENTS_AE!.writeDataPoint({ indexes: [`shard-${i}`], blobs: ['presence'], doubles: [s.online, s.total] }));
+}
+
+/** Diem vao RPC cho service binding tu Worker api (khong co duong HTTP cong khai). wrangler: services.entrypoint = "CronEntrypoint". */
+export class CronEntrypoint extends WorkerEntrypoint<Env> {
+  async runCron(): Promise<void> {
+    await runGatewayCron(this.env);
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     // Relay dieu khien: WebSocket /v1/control/room/<roomId>?role=tv|phone -> DO theo roomId (khong qua Hono, khong boot runtime).
@@ -142,19 +169,11 @@ export default {
     await boot(env).rt.queue.handleBatch(batch);
   },
 
-  /** Cron moi phut: tong hop presence tu cac shard vao Analytics Engine (bieu do online), va xa bo dem cua isolate nay. */
+  /**
+   * Gateway KHONG con cron trigger rieng (Workers Free: toi da 5 cron/tai khoan). Worker api goi `CronEntrypoint.runCron()` qua service binding.
+   * Ham nay con lai de chay tay/test (wrangler dev --test-scheduled, cf-runtime): lam dung viec cua runCron.
+   */
   async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    const b = boot(env);
-    ctx.waitUntil(b.gw.flush().catch(() => undefined));
-    ctx.waitUntil(b.gw.sweep().then(() => undefined, () => undefined)); // het han lenh thiet bi
-    ctx.waitUntil(b.rt.kv.purgeExpiredCounters().then(() => undefined, () => undefined)); // don bo dem D1 het han (kv_counters)
-    if (!env.EVENTS_AE) return;
-    const now = Math.floor(Date.now() / 1000);
-    const n = SHARDS(env);
-    const window = Math.round(Number(env['HB_PLAYING_S'] ?? 300) * 2.5);
-    const stats = await Promise.all(
-      Array.from({ length: n }, (_, i) => env.PRESENCE.get(env.PRESENCE.idFromName(`shard-${i}`)).stats(now, window)),
-    );
-    stats.forEach((s, i) => env.EVENTS_AE!.writeDataPoint({ indexes: [`shard-${i}`], blobs: ['presence'], doubles: [s.online, s.total] }));
+    ctx.waitUntil(runGatewayCron(env));
   },
 };

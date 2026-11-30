@@ -418,8 +418,9 @@ export class ManifestService {
 
     }
     await this.rt.kv.set(`manifest:${key}`, JSON.stringify(rec), 24 * 3600);
-    // giu ban theo etag 1 gio de phuc vu delta
-    await this.rt.kv.set(`manifest:${key}:${man.etag}`, rec.json, 3600);
+    // giu ban theo etag 1 gio de phuc vu delta. Etag KHONG doi (xay lai chi vi het han build-TTL) => khong ghi lai: ban sao da co tu luc etag nay xuat hien
+    // (tiet kiem 1 lan ghi KV moi lan xay; Workers Free chi cho 1.000 lan ghi KV/ngay). Het han sau 1 gio thi client giu etag do nhan manifest day du (delta = null).
+    if (!prev || prev.etag !== man.etag) await this.rt.kv.set(`manifest:${key}:${man.etag}`, rec.json, 3600);
     return rec;
   }
 
