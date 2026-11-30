@@ -24,7 +24,7 @@ WORKDIR /repo
 FROM base AS build
 ARG ESBUILD_VERSION
 USER node
-COPY --chown=node:node pnpm-lock.yaml ./
+COPY --chown=node:node pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,uid=1000,gid=1000 \
     pnpm fetch
 COPY --chown=node:node . .

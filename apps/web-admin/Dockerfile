@@ -20,7 +20,7 @@ USER node
 # Web gọi API qua đường dẫn cùng origin /api (nginx/Caddy/Cloudflare chuyển tiếp). Có thể ghi đè khi build.
 ARG VITE_API_BASE=/api
 ENV VITE_API_BASE=${VITE_API_BASE}
-COPY --chown=node:node pnpm-lock.yaml ./
+COPY --chown=node:node pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,uid=1000,gid=1000 \
     pnpm fetch
 COPY --chown=node:node . .
