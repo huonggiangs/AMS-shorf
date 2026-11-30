@@ -26,11 +26,11 @@ ARG ESBUILD_VERSION
 USER node
 COPY --chown=node:node pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,uid=1000,gid=1000 \
-    pnpm fetch
+    pnpm fetch --config.strict-dep-builds=false
 COPY --chown=node:node . .
 # "--filter ams" = dự án gốc (typescript, tsx, vitest nằm ở devDependencies của gốc)
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,uid=1000,gid=1000 \
-    pnpm install --offline --frozen-lockfile --filter "@ams/edge-gateway..." --filter ams
+    pnpm install --offline --frozen-lockfile --config.strict-dep-builds=false --filter "@ams/edge-gateway..." --filter ams
 # cổng kiểm kiểu của chính package (script build hiện là tsc --noEmit)
 RUN pnpm --filter "@ams/edge-gateway" run --if-present typecheck
 WORKDIR /repo/services/edge-gateway

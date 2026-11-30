@@ -373,6 +373,7 @@ async function main(): Promise<void> {
   let mediaA = '';
   let mediaB = '';
   let mediaA2 = '';
+  const ATTEST = { attest: { accepted: true, version: 'legal-v1', kid_safe: true } }; // cam ket phap ly khi duyet: manifest chi phat creative co cam ket (migration 0029)
   async function uploadMedia(h: Http, customerId: string | null, name: string, extra: Record<string, unknown> = {}): Promise<{ id: string; res: any }> { // eslint-disable-line @typescript-eslint/no-explicit-any
     const up = await h.expect<{ id: string; url: string; method: string; headers: Record<string, string> }>(201, 'POST', h === admin ? '/admin/v1/media/upload-url' : '/portal/v1/media/upload-url', {
       name, content_type: 'video/mp4', size_bytes: fileBytes.length, width: 1920, height: 1080, duration_sec: 15, ...(customerId ? { customer_id: customerId } : {}), ...extra,
@@ -385,9 +386,12 @@ async function main(): Promise<void> {
     return { id: up.id, res };
   }
   const okMedia = await step('tai media noi bo (chon customer_id, format+overlay) qua URL ky S3 that -> confirm tinh SHA-256', async () => {
-    // thieu customer_id: noi bo bat buoc chon
+    // thieu customer_id: noi bo tai vao 'Kho chung' (khach he thong cu_shared_pool), khong con bi 422
     const r0 = await admin.call('POST', '/admin/v1/media/upload-url', { name: 'x.mp4', content_type: 'video/mp4', size_bytes: 10 });
-    eq(r0.status, 422, 'thieu customer_id');
+    eq(r0.status, 201, 'thieu customer_id -> Kho chung');
+    const shared = await one('SELECT customer_id FROM creatives WHERE id = $1', [(r0.body as any).id]); // eslint-disable-line @typescript-eslint/no-explicit-any
+    eq(shared.customer_id, 'cu_shared_pool', 'tep khong gan khach vao Kho chung');
+    await q('DELETE FROM creatives WHERE id = $1', [(r0.body as any).id]); // eslint-disable-line @typescript-eslint/no-explicit-any
     const a = await uploadMedia(admin, custA.id, 'quang-cao-a.mp4', { format: 'fullscreen', overlay: overlayA });
     mediaA = a.id;
     eq(a.res.status, 'pending', 'trang thai media sau confirm');
@@ -516,8 +520,11 @@ async function main(): Promise<void> {
   // ---------- duyet
   let etagBefore = '';
   const okApprove = await step('duyet chien dich A -> giu 5.000.000 d, state active, co lich mac dinh', async () => {
+    // Gia chot luc duyet lay tu bang gia (rate_cards seed mac dinh). Smoke kiem phan du micro-VND voi gia 20,5 d => tat bang gia seed de
+    // gia du phong IMPRESSION_PRICE_MICRO_VND (20,5 d) co hieu luc (cung duong tinh gia, chi doi nguon).
+    await q('UPDATE rate_cards SET active = 0');
     etagBefore = device.etag ?? '';
-    const r = await admin.expect<{ status: string; reserved_vnd: number; shortfall_vnd: number }>(200, 'POST', `/admin/v1/campaigns/${campA}/approve`);
+    const r = await admin.expect<{ status: string; reserved_vnd: number; shortfall_vnd: number }>(200, 'POST', `/admin/v1/campaigns/${campA}/approve`, ATTEST);
     eq([r.status, r.reserved_vnd, r.shortfall_vnd], ['active', 5_000_000, 0], 'ket qua duyet');
     const c = await one('SELECT state, funding_state, reserved_vnd, approved_budget_vnd FROM campaigns WHERE id = $1', [campA]);
     eq([c.state, c.funding_state, num(c.reserved_vnd), num(c.approved_budget_vnd)], ['active', 'reserved', 5_000_000, 5_000_000], 'DB');
@@ -525,6 +532,8 @@ async function main(): Promise<void> {
     eq([num(w.balance_vnd), num(w.reserved_vnd)], [TOPUP, 5_000_000], 'vi sau khi giu');
     const slots = await one('SELECT COUNT(*) AS n FROM schedule_slots WHERE campaign_id = $1', [campA]);
     eq(num(slots.n), 1, 'lich mac dinh');
+    // cam ket phap ly (0029): manifest chi phat creative co cam ket hieu luc => ky bo sung nhu quy trinh that (idempotent)
+    for (const x of await q('SELECT id FROM creatives WHERE campaign_id = $1', [campA])) await admin.expect(200, 'POST', `/admin/v1/media/${(x as any).id}/attest`, ATTEST); // eslint-disable-line @typescript-eslint/no-explicit-any
     const cr = await one("SELECT review_state, state FROM creatives WHERE campaign_id = $1", [campA]);
     eq([cr.review_state, cr.state], ['approved', 'ready'], 'creative sau duyet');
     // duyet lai: 409
@@ -733,8 +742,9 @@ async function main(): Promise<void> {
   await step('het ngan sach: chien dich C (30 d) nhan 2 impression -> chi dung 30 d, ended, manifest bo creative, khong am vi', async () => {
     const c = await admin.expect<{ id: string }>(201, 'POST', '/admin/v1/campaigns', { name: 'E2E chien dich C nho', customer_id: custA.id, screen_type: 'tv', media_id: mediaA2, budget_vnd: 30 });
     await admin.expect(200, 'POST', `/admin/v1/campaigns/${c.id}/submit`, { content_rights_confirmed: true });
-    const ap = await admin.expect<{ status: string; reserved_vnd: number }>(200, 'POST', `/admin/v1/campaigns/${c.id}/approve`);
+    const ap = await admin.expect<{ status: string; reserved_vnd: number }>(200, 'POST', `/admin/v1/campaigns/${c.id}/approve`, ATTEST);
     eq([ap.status, ap.reserved_vnd], ['active', 30], 'duyet C');
+    for (const x of await q('SELECT id FROM creatives WHERE campaign_id = $1', [c.id])) await admin.expect(200, 'POST', `/admin/v1/media/${(x as any).id}/attest`, ATTEST); // eslint-disable-line @typescript-eslint/no-explicit-any
     let creative = '';
     let slot = '';
     await waitFor('manifest co C', async () => {
@@ -818,7 +828,7 @@ async function main(): Promise<void> {
     const d = await admin.expect<{ id: string }>(201, 'POST', '/admin/v1/campaigns', { name: 'E2E chien dich D (dua duyet)', customer_id: custA.id, screen_type: 'tv', media_id: mediaA2, budget_vnd: 100_000 });
     campD = d.id;
     await admin.expect(200, 'POST', `/admin/v1/campaigns/${campD}/submit`, { content_rights_confirmed: true });
-    const rs = await Promise.all([admin.call('POST', `/admin/v1/campaigns/${campD}/approve`), admin.call('POST', `/admin/v1/campaigns/${campD}/approve`)]);
+    const rs = await Promise.all([admin.call('POST', `/admin/v1/campaigns/${campD}/approve`, ATTEST), admin.call('POST', `/admin/v1/campaigns/${campD}/approve`, ATTEST)]);
     eq(rs.map((x) => x.status).sort(), [200, 409], 'hai lan duyet dong thoi');
     const row = await one('SELECT state, funding_state, reserved_vnd FROM campaigns WHERE id = $1', [campD]);
     eq([row.state, row.funding_state, num(row.reserved_vnd)], ['active', 'reserved', 100_000], 'D sau duyet');

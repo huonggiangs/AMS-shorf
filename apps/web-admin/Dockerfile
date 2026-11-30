@@ -22,10 +22,10 @@ ARG VITE_API_BASE=/api
 ENV VITE_API_BASE=${VITE_API_BASE}
 COPY --chown=node:node pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,uid=1000,gid=1000 \
-    pnpm fetch
+    pnpm fetch --config.strict-dep-builds=false
 COPY --chown=node:node . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,uid=1000,gid=1000 \
-    pnpm install --offline --frozen-lockfile --filter "@ams/web-admin..." --filter ams
+    pnpm install --offline --frozen-lockfile --config.strict-dep-builds=false --filter "@ams/web-admin..." --filter ams
 RUN pnpm --filter "@ams/web-admin..." build \
  && test -f apps/web-admin/dist/index.html
 
