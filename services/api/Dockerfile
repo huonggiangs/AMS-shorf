@@ -11,13 +11,14 @@ ARG ESBUILD_VERSION=0.25.0
 
 FROM ${NODE_IMAGE} AS base
 ENV PNPM_HOME=/pnpm \
+    COREPACK_HOME=/corepack \
     PATH=/pnpm:$PATH \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     CI=true
 RUN corepack enable \
  && corepack prepare pnpm@10.28.0 --activate \
  && mkdir -p /repo /pnpm /out \
- && chown -R node:node /repo /pnpm /out
+ && chown -R node:node /repo /pnpm /out /corepack
 WORKDIR /repo
 
 # ---- build: cài phụ thuộc (cache store pnpm), kiểm kiểu, gói thành một tệp

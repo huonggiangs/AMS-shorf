@@ -6,13 +6,14 @@ ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:1.27-alpine
 
 FROM ${NODE_IMAGE} AS base
 ENV PNPM_HOME=/pnpm \
+    COREPACK_HOME=/corepack \
     PATH=/pnpm:$PATH \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     CI=true
 RUN corepack enable \
  && corepack prepare pnpm@10.28.0 --activate \
  && mkdir -p /repo /pnpm \
- && chown -R node:node /repo /pnpm
+ && chown -R node:node /repo /pnpm /corepack
 WORKDIR /repo
 
 FROM base AS build
