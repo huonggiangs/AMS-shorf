@@ -92,9 +92,10 @@ service = "ams-edge-gateway-staging"
 entrypoint = "CronEntrypoint"
 
 [env.staging.triggers]
-# MỘT cron duy nhất cho cả hai Worker (Workers Free: tối đa 5 cron trigger/tài khoản). Bộ điều phối services/api/src/cron.ts quyết định:
-# mỗi tick (5 phút) = outbox/quét media/gateway | phút chia hết 10 = ops, hóa đơn, finance 10 phút | tick đầu tiên từ 02:15 UTC = job hằng ngày
-crons = ["*/5 * * * *"]
+# Staging KHÔNG chạy cron: Workers Free chỉ cho 5 cron/tài khoản và production đang giữ chỗ (code 10072). Việc định kỳ (outbox, ops...) chỉ chạy ở production.
+# Cần cron ở staging thì bật lại dòng dưới (bộ điều phối services/api/src/cron.ts: mỗi tick 5 phút | phút chia hết 10 = ops/hóa đơn/finance | từ 02:15 UTC = job hằng ngày):
+# crons = ["*/5 * * * *"]
+crons = []
 
 [env.production]
 name = "ams-api-production"
