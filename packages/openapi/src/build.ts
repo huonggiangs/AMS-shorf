@@ -60,6 +60,8 @@ const SRC: { file: string; prefixes: string[] }[] = [
   { file: 'services/api/src/routes/device-commands.ts', prefixes: ['/admin/v1/devices/:id/commands'] },
   { file: 'services/api/src/routes/device-groups.ts', prefixes: ['/admin/v1/device-groups', '/admin/v1/locations'] },
   { file: 'services/api/src/routes/control.ts', prefixes: ['/admin/v1/control'] },
+  { file: 'services/api/src/routes/items-report.ts', prefixes: ['/admin/v1/reports/views/items', '/portal/v1/reports/views/items'] },
+  { file: 'services/api/src/routes/views-report.ts', prefixes: ['/admin/v1/reports/views', '/portal/v1/reports/views'] },
   { file: 'services/api/src/routes/campaigns.ts', prefixes: ['/admin/v1/campaigns', '/portal/v1/campaigns'] },
   { file: 'services/api/src/routes/customers.ts', prefixes: ['/admin/v1/customers'] },
   { file: 'services/api/src/routes/contracts.ts', prefixes: ['/admin/v1/contracts'] },
@@ -379,7 +381,7 @@ export function buildGatewayDoc(routes: RouteKey[]): Json {
         { name: 't', in: 'query', required: true, schema: { type: 'string' } },
         { name: 'Range', in: 'header', schema: { type: 'string', pattern: '^bytes=\\d*-\\d*$' } },
       ],
-      responses: { '200': { description: 'Toàn bộ tệp (nhỏ)' }, '206': { description: 'Một đoạn' }, '403': { description: 'Token sai/hết hạn' }, '404': { description: 'Không có' }, '416': { description: 'Range ngoài tệp' }, ...common429 },
+      responses: { ...common429, '200': { description: 'Toàn bộ tệp (nhỏ)' }, '206': { description: 'Một đoạn' }, '403': { description: 'Token sai/hết hạn' }, '404': { description: 'Không có' }, '416': { description: 'Range ngoài tệp' } },
     },
     'GET /v1/manifest': {
       summary: 'Manifest của thiết bị (đầy đủ hoặc delta)',

@@ -14,6 +14,8 @@ import { compareFingerprints, fingerprint, listTables, type Fingerprint, type Q 
 import { log, parseArgs, pgConn, run, withDb } from './lib.js';
 
 const SKIP_TABLES = new Set(['_migrations', 'd1_migrations']);
+/** Bang co hang he thong do MIGRATION gieo san (id bat dau bang `sys_`, vd mau bo cuc 0021). Nguon (D1) da co cac hang nay nen o dich duoc don truoc khi nap; hang khac => dich khong trong. */
+const SEEDED_TABLES: Record<string, string> = { layout_templates: "id LIKE 'sys\\_%' ESCAPE '\\'" };
 
 export interface ConvertOptions {
   /** duong dan .sql (wrangler d1 export) hoac tep .sqlite/.db */
@@ -152,7 +154,15 @@ export async function convert(o: ConvertOptions): Promise<ConvertReport> {
     }
     const pgTables = new Set(colType.keys());
     const notEmpty: string[] = [];
-    for (const t of pgTables) if (!SKIP_TABLES.has(t) && Number((await pq.all(`SELECT COUNT(*) AS n FROM "${t}"`))[0]!['n']) > 0) notEmpty.push(t);
+    const seededToClear: string[] = [];
+    for (const t of pgTables) {
+      if (SKIP_TABLES.has(t)) continue;
+      const seedWhere = SEEDED_TABLES[t];
+      const n = Number((await pq.all(`SELECT COUNT(*) AS n FROM "${t}"`))[0]!['n']);
+      if (n === 0) continue;
+      const own = seedWhere ? Number((await pq.all(`SELECT COUNT(*) AS n FROM "${t}" WHERE ${seedWhere}`))[0]!['n']) : 0;
+      if (own === n) seededToClear.push(t); else notEmpty.push(t);
+    }
     if (notEmpty.length) {
       problems.push(`DB dich khong trong (${notEmpty.slice(0, 5).join(', ')}...). Dung DB moi (--create-db). Bang bat bien khong cho TRUNCATE.`);
       return finish(report, t0);
@@ -168,6 +178,7 @@ export async function convert(o: ConvertOptions): Promise<ConvertReport> {
     const batch = Math.max(1, o.batch ?? 200);
     await pgc.client.query('BEGIN');
     try {
+      for (const t of seededToClear) await pgc.client.query(`DELETE FROM "${t}" WHERE ${SEEDED_TABLES[t]}`); // hang gieo cua migration; nguon nap lai
       for (const t of order) {
         const pgCols = colType.get(t)!;
         const sCols = (src.prepare(`PRAGMA table_info("${t}")`).all() as { name: string }[]).map((c) => c.name);

@@ -8489,6 +8489,7 @@ paths:
         - reports
       summary: GET /admin/v1/reports/views
       parameters: []
+      x-ams-source: services/api/src/routes/views-report.ts:303
       description: |-
         Chỉ tài khoản nội bộ.
 
@@ -8513,6 +8514,7 @@ paths:
         - reports
       summary: GET /admin/v1/reports/views/export.csv
       parameters: []
+      x-ams-source: services/api/src/routes/views-report.ts:304
       description: |-
         Chỉ tài khoản nội bộ.
 
@@ -8537,6 +8539,7 @@ paths:
         - reports
       summary: GET /admin/v1/reports/views/items
       parameters: []
+      x-ams-source: services/api/src/routes/items-report.ts:252
       description: |-
         Chỉ tài khoản nội bộ.
 
@@ -8561,6 +8564,7 @@ paths:
         - reports
       summary: GET /admin/v1/reports/views/items/export.csv
       parameters: []
+      x-ams-source: services/api/src/routes/items-report.ts:253
       description: |-
         Chỉ tài khoản nội bộ.
 
@@ -8585,6 +8589,7 @@ paths:
         - reports
       summary: GET /admin/v1/reports/views/items/report.html
       parameters: []
+      x-ams-source: services/api/src/routes/items-report.ts:257
       description: |-
         Chỉ tài khoản nội bộ.
 
@@ -8609,6 +8614,7 @@ paths:
         - reports
       summary: GET /admin/v1/reports/views/items/report.pdf
       parameters: []
+      x-ams-source: services/api/src/routes/items-report.ts:261
       description: |-
         Chỉ tài khoản nội bộ.
 
@@ -8633,6 +8639,7 @@ paths:
         - reports
       summary: GET /admin/v1/reports/views/report.html
       parameters: []
+      x-ams-source: services/api/src/routes/views-report.ts:308
       description: |-
         Chỉ tài khoản nội bộ.
 
@@ -8657,6 +8664,7 @@ paths:
         - reports
       summary: GET /admin/v1/reports/views/report.pdf
       parameters: []
+      x-ams-source: services/api/src/routes/views-report.ts:312
       description: |-
         Chỉ tài khoản nội bộ.
 
@@ -11963,6 +11971,7 @@ paths:
         - reports
       summary: GET /portal/v1/reports/views
       parameters: []
+      x-ams-source: services/api/src/routes/views-report.ts:303
       description: |-
         Chỉ tài khoản ngoài (customer/partner); dữ liệu luôn bị lọc theo customer_id trong câu SQL.
 
@@ -11987,6 +11996,7 @@ paths:
         - reports
       summary: GET /portal/v1/reports/views/export.csv
       parameters: []
+      x-ams-source: services/api/src/routes/views-report.ts:304
       description: |-
         Chỉ tài khoản ngoài (customer/partner); dữ liệu luôn bị lọc theo customer_id trong câu SQL.
 
@@ -12011,6 +12021,7 @@ paths:
         - reports
       summary: GET /portal/v1/reports/views/items
       parameters: []
+      x-ams-source: services/api/src/routes/items-report.ts:252
       description: |-
         Chỉ tài khoản ngoài (customer/partner); dữ liệu luôn bị lọc theo customer_id trong câu SQL.
 
@@ -12035,6 +12046,7 @@ paths:
         - reports
       summary: GET /portal/v1/reports/views/items/export.csv
       parameters: []
+      x-ams-source: services/api/src/routes/items-report.ts:253
       description: |-
         Chỉ tài khoản ngoài (customer/partner); dữ liệu luôn bị lọc theo customer_id trong câu SQL.
 
@@ -12059,6 +12071,7 @@ paths:
         - reports
       summary: GET /portal/v1/reports/views/items/report.html
       parameters: []
+      x-ams-source: services/api/src/routes/items-report.ts:257
       description: |-
         Chỉ tài khoản ngoài (customer/partner); dữ liệu luôn bị lọc theo customer_id trong câu SQL.
 
@@ -12083,6 +12096,7 @@ paths:
         - reports
       summary: GET /portal/v1/reports/views/items/report.pdf
       parameters: []
+      x-ams-source: services/api/src/routes/items-report.ts:261
       description: |-
         Chỉ tài khoản ngoài (customer/partner); dữ liệu luôn bị lọc theo customer_id trong câu SQL.
 
@@ -12107,6 +12121,7 @@ paths:
         - reports
       summary: GET /portal/v1/reports/views/report.html
       parameters: []
+      x-ams-source: services/api/src/routes/views-report.ts:308
       description: |-
         Chỉ tài khoản ngoài (customer/partner); dữ liệu luôn bị lọc theo customer_id trong câu SQL.
 
@@ -12131,6 +12146,7 @@ paths:
         - reports
       summary: GET /portal/v1/reports/views/report.pdf
       parameters: []
+      x-ams-source: services/api/src/routes/views-report.ts:312
       description: |-
         Chỉ tài khoản ngoài (customer/partner); dữ liệu luôn bị lọc theo customer_id trong câu SQL.
 

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Schema creative.overlay va ma tham chieu app TV Brain-rot (khong thuoc pnpm workspace; cai bang pnpm install --ignore-workspace)",
+  "description": "Schema creative.overlay va ma tham chieu app TV Brain-rot (thuoc pnpm workspace tu khi sua CI: pnpm install o goc repo)",
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
@@ -15,6 +15,6 @@
   "devDependencies": {
     "@types/node": "22.18.0",
     "typescript": "5.9.3",
-    "vitest": "3.2.4"
+    "vitest": "3.2.6"
   }
 }

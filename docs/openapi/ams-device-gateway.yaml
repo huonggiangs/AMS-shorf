@@ -640,7 +640,8 @@ paths:
         "206":
           description: Một đoạn
         "401": *a2
-        "403": *a3
+        "403":
+          description: Token sai/hết hạn
         "404":
           description: Không có
         "409": *a4

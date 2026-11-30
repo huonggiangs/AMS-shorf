@@ -12,7 +12,7 @@ export function Dialog({ open, onClose, children, width, label, size = 'md' }: {
       if (typeof d.showModal === 'function') d.showModal();
       else d.setAttribute('open', '');
     }
-    if (!open && d.open) d.close();
+    if (!open && d.open) { if (typeof d.close === 'function') d.close(); else d.removeAttribute('open'); }
   }, [open]);
   return (
     <dialog ref={ref} className={`dlg ${size}`} aria-label={label} style={width ? { width } : undefined} onClose={onClose} onCancel={onClose}>

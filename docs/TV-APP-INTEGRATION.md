@@ -168,7 +168,7 @@ Vùng `text`/`marquee` của `layout` có thể kèm `rich` (định dạng đ�
 ## 9. Cách kiểm lại
 
 ```
-cd integrations/brainrot-tv && pnpm install --ignore-workspace && npx vitest run && npx tsc -p tsconfig.json
+cd integrations/brainrot-tv && pnpm install (o goc repo; integrations/* thuoc workspace) && npx vitest run && npx tsc -p tsconfig.json
 cd android/check && ./run.sh                       # 39 kiểm ngoại tuyến
 cd android/check && ./run.sh http://127.0.0.1:PORT # thêm kiểm với gateway thật (RUNTIME=test)
 ```
