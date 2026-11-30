@@ -71,9 +71,18 @@ dead_letter_queue = "ams-ingest-dlq-staging"
 name = "PRESENCE"
 class_name = "PresenceShard"
 
+[[env.staging.durable_objects.bindings]]
+name = "CONTROL_ROOM"
+class_name = "ControlRoom"
+
 [[env.staging.migrations]]
 tag = "v1"
 new_sqlite_classes = ["PresenceShard"]
+
+# v2: relay "Dieu khien" (mot DO moi phong). Khong dong vao PresenceShard.
+[[env.staging.migrations]]
+tag = "v2"
+new_sqlite_classes = ["ControlRoom"]
 
 [[env.staging.analytics_engine_datasets]]
 binding = "EVENTS_AE"
@@ -140,9 +149,18 @@ dead_letter_queue = "ams-ingest-dlq-production"
 name = "PRESENCE"
 class_name = "PresenceShard"
 
+[[env.production.durable_objects.bindings]]
+name = "CONTROL_ROOM"
+class_name = "ControlRoom"
+
 [[env.production.migrations]]
 tag = "v1"
 new_sqlite_classes = ["PresenceShard"]
+
+# v2: relay "Dieu khien" (mot DO moi phong). Khong dong vao PresenceShard.
+[[env.production.migrations]]
+tag = "v2"
+new_sqlite_classes = ["ControlRoom"]
 
 [[env.production.analytics_engine_datasets]]
 binding = "EVENTS_AE"

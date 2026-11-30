@@ -179,6 +179,8 @@ Các bước, theo thứ tự (chọn bằng `--steps a,b`; bỏ qua bằng `--s
 Thành công: thấy `OK https://ams-stg.anio.vn/api/health -> 200`. Lần đầu, chứng chỉ và DNS có thể mất vài phút: nếu smoke báo lỗi, đợi rồi mở các URL ở mục 7. Mã thoát khác 0 nếu có bất kỳ cảnh báo nghiêm trọng (thiếu bí mật, tên miền xung đột, smoke lỗi).
 Production: `--env production` (script bắt gõ chữ `production`; trong CI dùng `--yes` + Environment có người duyệt).
 
+> Tính năng **Điều khiển** (relay điều khiển TV từ điện thoại) chạy trong chính Worker `ams-edge-gateway` (Durable Object `ControlRoom`, migration DO `v2`, bảng D1 `control_rooms` migration `0031`); không cần tài nguyên hay bước thủ công thêm. Xem `docs/CONTROL-RELAY.md`.
+
 ## 7. Danh sách kiểm tra sau deploy
 
 Staging, theo thứ tự. Đánh dấu từng dòng.

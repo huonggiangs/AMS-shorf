@@ -20,6 +20,11 @@ import type { NonceStore } from './auth.js';
 import { createGateway, type Gateway } from './gateway.js';
 import type { Presence, PresenceRec } from './presence.js';
 import { PRESENCE_TTL_S } from './protocol.js';
+import { ControlRoom, CONTROL_PATH } from './control/room.js';
+import { ROOM_RE } from './control/protocol.js';
+
+// Durable Object cua relay "Dieu khien" (wrangler: class_name = "ControlRoom"). Xem docs/CONTROL-RELAY.md.
+export { ControlRoom };
 
 export interface Env {
   DB_CORE: D1Database;
@@ -27,6 +32,7 @@ export interface Env {
   MEDIA: R2Bucket;
   INGEST_QUEUE: CfQueueBinding<{ topic: string; msg: unknown }>;
   PRESENCE: DurableObjectNamespace<PresenceShard>;
+  CONTROL_ROOM: DurableObjectNamespace<ControlRoom>;
   EVENTS_AE?: AnalyticsEngineDataset;
   [k: string]: unknown;
 }
@@ -115,6 +121,13 @@ function boot(env: Env): Booted {
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    // Relay dieu khien: WebSocket /v1/control/room/<roomId>?role=tv|phone -> DO theo roomId (khong qua Hono, khong boot runtime).
+    const cm = CONTROL_PATH.exec(new URL(request.url).pathname);
+    if (cm) {
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('Can WebSocket', { status: 426 });
+      if (!ROOM_RE.test(cm[1]!)) return new Response('Sai duong dan', { status: 404 });
+      return env.CONTROL_ROOM.get(env.CONTROL_ROOM.idFromName(cm[1]!)).fetch(request);
+    }
     const b = boot(env);
     const res = await b.gw.app.fetch(request, env, ctx);
     // isolate Workers ngan han: xa bo dem telemetry moi >=5 giay (cung co nguong kich thuoc trong gateway)

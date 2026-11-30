@@ -12,7 +12,8 @@
     "./node": "./src/node.ts",
     "./worker": "./src/worker.ts",
     "./testing": "./src/testing.ts",
-    "./pairing": "./src/pairing.ts"
+    "./pairing": "./src/pairing.ts",
+    "./control": "./src/control/policy.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.workers.json",
