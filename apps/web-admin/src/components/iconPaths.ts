@@ -31,5 +31,9 @@ export const ICON_PATHS: Record<string, string> = {
  "edit": "M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4",
  "trash": "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5",
  "grid": "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z",
- "film": "M3 5h18v14H3z M7 5v14 M17 5v14 M3 9h4 M3 15h4 M17 9h4 M17 15h4"
+ "film": "M3 5h18v14H3z M7 5v14 M17 5v14 M3 9h4 M3 15h4 M17 9h4 M17 15h4",
+ "chart": "M3 3v18h18 M7 15l4-4 3 3 5-6",
+ "broadcast": "M12 12h.01 M8.5 8.5a5 5 0 0 0 0 7 M15.5 8.5a5 5 0 0 1 0 7 M5.6 5.6a9 9 0 0 0 0 12.8 M18.4 5.6a9 9 0 0 1 0 12.8",
+ "remote": "M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z M12 7.5a2 2 0 1 0 0 .01 M10 13h4 M10 16.5h4",
+ "building": "M4 21V5l8-2v18 M12 9h8v12 M3 21h18 M7 8h2 M7 12h2 M7 16h2 M15 13h2 M15 17h2"
 };

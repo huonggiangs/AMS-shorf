@@ -58,7 +58,7 @@ describe('Điều khiển', () => {
     const a = rows.find((r) => within(r).queryByText('Sảnh Vincom'))!;
     expect(within(a).getByText('Trực tuyến')).toBeInTheDocument();
     expect(within(a).getByText(/Đang bật đến/)).toBeInTheDocument();
-    const b = rows.find((r) => within(r).queryByText('Phòng bbbbbbbb'))!;
+    const b = rows.find((r) => within(r).queryByText('TV chưa đặt tên (bbbbbbbb)'))!;
     expect(within(b).getByText('Ngoại tuyến')).toBeInTheDocument();
     expect(within(b).getByText('Chưa bật')).toBeInTheDocument();
     expect(screen.queryByText(R1)).toBeNull(); // mã đầy đủ không hiển thị
@@ -68,7 +68,7 @@ describe('Điều khiển', () => {
     handlers.push(me(mk(all)), roomsH, (u, init) => (u.pathname === `/api/admin/v1/control/rooms/${R2}` && init?.method === 'PATCH' ? { body: room({ room_id: R2 }) } : undefined));
     vi.stubGlobal('fetch', mockFetch());
     mount('/control');
-    await userEvent.click(await screen.findByRole('button', { name: 'Gói của Phòng bbbbbbbb' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Gói của TV chưa đặt tên (bbbbbbbb)' }));
     const dlgEl = await screen.findByRole('dialog', { hidden: true, name: 'Gói điều khiển từ xa' });
     await userEvent.click(within(dlgEl).getByRole('button', { name: '+30 ngày' }));
     expect(within(dlgEl).getByRole('checkbox')).toBeChecked();

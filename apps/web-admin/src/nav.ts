@@ -42,14 +42,14 @@ export const PAGE_BY_ID = Object.fromEntries(PAGE_DEFS.map((p) => [p.id, p])) as
 
 export interface GroupDef { id: string; label: string; icon: string; pages: string[] }
 export const GROUPS: GroupDef[] = [
-  { id: 'g1', label: 'Tổng quan', icon: 'home', pages: ['overview', 'views', 'tvexp'] },
+  { id: 'g1', label: 'Tổng quan', icon: 'chart', pages: ['overview', 'views', 'tvexp'] },
   { id: 'g2', label: 'Quảng cáo', icon: 'ads', pages: ['ads', 'customers', 'contractDoc', 'approvals', 'creativeReview', 'screens', 'formats', 'schedule', 'kyc'] },
-  { id: 'g6', label: 'Phát sóng nội bộ', icon: 'ads', pages: ['workbench', 'media', 'broadcast', 'templates', 'notice', 'smart', 'queue'] },
+  { id: 'g6', label: 'Phát sóng nội bộ', icon: 'broadcast', pages: ['workbench', 'media', 'broadcast', 'templates', 'notice', 'smart', 'queue'] },
   { id: 'g7', label: 'Thiết bị', icon: 'tv', pages: ['devices', 'deviceGroups', 'locations'] },
-  { id: 'g8', label: 'Điều khiển', icon: 'tv', pages: ['control'] },
+  { id: 'g8', label: 'Điều khiển', icon: 'remote', pages: ['control'] },
   { id: 'g3', label: 'Doanh thu', icon: 'coin', pages: ['finance', 'billing', 'integrity', 'history'] },
-  { id: 'g4', label: 'Đối tác', icon: 'link', pages: ['partners', 'integrations'] },
-  { id: 'g5', label: 'Quản trị', icon: 'users', pages: ['access', 'audit', 'alerts', 'legal', 'compliance', 'profile'] },
+  { id: 'g4', label: 'Đối tác', icon: 'building', pages: ['partners', 'integrations'] },
+  { id: 'g5', label: 'Quản trị', icon: 'shield', pages: ['access', 'audit', 'alerts', 'legal', 'compliance', 'profile'] },
 ];
 /** Pages an external (customer/partner) account may ever see: views report (landing), ads, media, wallet. */
 export const EXTERNAL_PAGES = ['views', 'ads', 'media', 'finance'];
