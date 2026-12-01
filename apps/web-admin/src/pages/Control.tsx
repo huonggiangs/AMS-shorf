@@ -46,7 +46,21 @@ const ACTION_LABEL: Record<string, string> = {
   'control.reset_applied': 'Đặt lại đã áp dụng',
   'control.lockout': 'Khóa tạm thời do xác thực sai nhiều lần',
 };
-const label = (r: Room) => r.name || `Phòng ${r.short_id}`;
+const label = (r: Room) => r.name || `TV chưa đặt tên (${r.short_id})`;
+function statusTag(r: Room) {
+  if (r.revoked) return <Tag tone="bad">Đã thu hồi</Tag>;
+  return r.tv_online ? <Tag tone="ok">Trực tuyến</Tag> : <Tag tone="mut">Ngoại tuyến</Tag>;
+}
+function CodeCell({ r }: { r: Room }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => { try { await navigator.clipboard.writeText(r.room_id); setDone(true); setTimeout(() => setDone(false), 1500); } catch { /* clipboard unavailable */ } };
+  return (
+    <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+      <span className="mono" style={{ color: 'var(--mut)' }} title={`Mã phòng đầy đủ: ${r.room_id}`}>Mã: {r.short_id}…</span>
+      <button type="button" className="btn sm" onClick={() => void copy()} aria-label={`Sao chép mã đầy đủ của ${label(r)}`}>{done ? 'Đã chép' : 'Sao chép mã'}</button>
+    </div>
+  );
+}
 type Tab = 'rooms' | 'audit';
 type Dlg = { kind: 'plan' | 'rename' | 'revoke' | 'reset'; room: Room } | null;
 
@@ -176,13 +190,17 @@ export default function Control() {
           ) : (
             <div className="tw">
               <table className="tbl">
-                <thead><tr><th>Phòng</th><th>TV</th><th>Lần cuối</th><th>Gói</th><th>Thao tác</th></tr></thead>
+                <thead><tr><th>Thiết bị (TV)</th><th>Trạng thái</th><th>Lần cuối</th><th>Gói</th><th>Thao tác</th></tr></thead>
                 <tbody>
                   {items.map((r) => (
                     <tr key={r.room_id}>
-                      <td><b>{label(r)}</b><div className="mono" style={{ color: 'var(--mut)' }} title="8 ký tự đầu của mã phòng">{r.short_id}…</div></td>
-                      <td>{r.revoked ? <Tag tone="bad">Đã thu hồi</Tag> : r.tv_online ? <Tag tone="ok">Trực tuyến</Tag> : <Tag tone="mut">Ngoại tuyến</Tag>}</td>
-                      <td>{fmtDateTime(r.last_seen_at)}</td>
+                      <td>
+                        <b style={{ fontSize: 15 }}>{label(r)}</b>
+                        <CodeCell r={r} />
+                        <div style={{ color: 'var(--mut)', fontSize: 12 }}>Ghép từ {fmtDate(r.created_at)}</div>
+                      </td>
+                      <td>{statusTag(r)}</td>
+                      <td>{r.last_seen_at ? fmtDateTime(r.last_seen_at) : 'Chưa có nhịp kết nối'}</td>
                       <td>{planTag(r)}</td>
                       <td>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
