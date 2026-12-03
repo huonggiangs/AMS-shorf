@@ -11920,7 +11920,7 @@
           "module": "admin",
           "action": "view"
         },
-        "x-ams-source": "services/api/src/routes/users.ts:312",
+        "x-ams-source": "services/api/src/routes/users.ts:314",
         "description": "Quyền cần có: mô-đun `admin`, hành động `view` (kiểm ở máy chủ; ma trận mặc định ở packages/config/src/rbac.ts).\n\nChỉ tài khoản nội bộ.\n\nHình dạng phản hồi chưa có schema zod dùng chung; xem mã nguồn route.",
         "responses": {
           "200": {
@@ -11966,7 +11966,7 @@
           "module": "admin",
           "action": "write"
         },
-        "x-ams-source": "services/api/src/routes/users.ts:324",
+        "x-ams-source": "services/api/src/routes/users.ts:326",
         "description": "Quyền cần có: mô-đun `admin`, hành động `write` (kiểm ở máy chủ; ma trận mặc định ở packages/config/src/rbac.ts).\n\nChỉ tài khoản nội bộ.\n\nHình dạng phản hồi chưa có schema zod dùng chung; xem mã nguồn route.",
         "requestBody": {
           "required": true,
@@ -14887,7 +14887,7 @@
           "module": "admin",
           "action": "write"
         },
-        "x-ams-source": "services/api/src/routes/users.ts:239",
+        "x-ams-source": "services/api/src/routes/users.ts:241",
         "description": "Quyền cần có: mô-đun `admin`, hành động `write` (kiểm ở máy chủ; ma trận mặc định ở packages/config/src/rbac.ts).\n\nChỉ tài khoản nội bộ.",
         "requestBody": {
           "required": true,

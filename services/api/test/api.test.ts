@@ -542,6 +542,17 @@ describe('lich phat, man hinh, nguoi dung, doi tac', () => {
     expect((await admin.json('POST', '/admin/v1/users', { name: 'Khach', email: 'khach.moi@x.vn', role: 'customer', customer_id: K001 })).status).toBe(409);
   });
 
+  it('tai khoan dang cho xac nhan (moi qua email): quan tri kich hoat thang bang mat khau tam', async () => {
+    const inv = await admin.json('POST', '/admin/v1/users', { name: 'Cho moi', email: 'cho.moi@x.vn', role: 'device_ops' });
+    expect(inv.status).toBe(201);
+    expect(inv.body.status).toBe('invited');
+    expect((await admin.json('POST', `/admin/v1/users/${inv.body.id}/reset-password`, { password: 'yeu' })).status).toBe(422);
+    const ok = await admin.json('POST', `/admin/v1/users/${inv.body.id}/reset-password`, { password: 'Kich-hoat-ngay-2026' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.must_change_password).toBe(true);
+    expect((await admin.json('GET', `/admin/v1/users/${inv.body.id}`)).body.status).toBe('active');
+  });
+
   it('tao truc tiep voi mat khau tam: active, bat buoc doi mat khau, mat khau yeu bi tu choi', async () => {
     const base = { name: 'Nhan vien', email: 'nv.truc.tiep@x.vn', role: 'content_manager' };
     expect((await admin.json('POST', '/admin/v1/users', { ...base, password: 'yeu' })).status).toBe(422);

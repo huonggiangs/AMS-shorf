@@ -109,8 +109,9 @@ export function UploadDialog({ open, onClose, initialFile, autoPick }: { open: b
   const [customerId, setCustomerId] = useState('');
   const [ov, setOv] = useState(emptyOverlay());
   const { can: canDo } = useAuth();
-  const [at, setAt] = useState<AttestState>(EMPTY_ATTEST);
   const canAttest = !base.isExternal && canDo('media', 'approve');
+  // Người có quyền duyệt (super admin): ô cam kết tick sẵn (vẫn hiện, vẫn bỏ tick được, vẫn ghi tên + thời điểm); "Phù hợp trẻ em" luôn để trống.
+  const [at, setAt] = useState<AttestState>(() => ({ ...EMPTY_ATTEST, accepted: canAttest }));
   const attestPart = canAttest && at.accepted ? { attest: attestBody(true, at.kidSafe) } : {};
   const [err, setErr] = useState('');
   const [prog, setProg] = useState<{ phase: Phase; percent: number; label: string } | null>(null);
@@ -474,7 +475,7 @@ export function UploadDialog({ open, onClose, initialFile, autoPick }: { open: b
             <details style={{ marginTop: 6 }} open={!file && !!url.trim()}>
               <summary style={{ cursor: 'pointer', fontSize: 13 }}>{file ? 'Tùy chọn hiển thị (không bắt buộc)' : 'Mô tả hiển thị cho liên kết (không bắt buộc)'}</summary>
               <OverlayForm value={ov} onChange={setOv} />
-              {canAttest ? <><AttestBox value={at} onChange={setAt} /><p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'var(--mut)' }}>Không tick: tệp vẫn được duyệt nhưng chưa phát được xuống màn hình cho tới khi có người ký cam kết.</p></> : null}
+              {canAttest ? <><AttestBox value={at} onChange={setAt} /><p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'var(--mut)' }}>Ô cam kết đã được tick sẵn cho tài khoản có quyền duyệt; bỏ tick thì tệp vẫn được duyệt nhưng chưa phát được xuống màn hình cho tới khi có người ký cam kết.</p></> : null}
             </details>
 
             <details style={{ marginTop: 6 }}>

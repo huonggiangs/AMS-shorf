@@ -221,16 +221,18 @@ export function userRoutes(): Hono<AppEnv> {
     const b = await parseBody(c, z.object({ password: z.string().min(1).max(128) }));
     if (u.id === actor.id) throw forbidden('Hãy dùng chức năng đổi mật khẩu của chính mình.', 'self_modify');
     if (u.role === 'super_admin' && actor.role !== 'super_admin') throw forbidden('Chỉ Super Admin được đặt lại mật khẩu Super Admin.', 'escalation');
-    if (u.status === 'invited') throw conflict('Tài khoản chưa kích hoạt: hãy gửi lại lời mời.', 'invalid_state');
+    // Tài khoản đang "chờ xác nhận" (mời qua email): Super admin/quản trị có thể kích hoạt thẳng bằng mật khẩu tạm, không cần người dùng bấm liên kết mời.
+    const activating = u.status === 'invited';
     const policy = passwordPolicyError(b.password, { email: u.email });
     if (policy) throw unprocessable(policy.replace('Mật khẩu mới', 'Mật khẩu tạm'), 'weak_password');
     const hash = await hashPassword(b.password, scryptParams(rt));
     const nowIso = rt.clock.now().toISOString();
     await rt.db.tx(async (db) => {
-      await db.run('UPDATE admins SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?', [hash, u.id]);
+      await db.run("UPDATE admins SET password_hash = ?, failed_logins = 0, locked_until = NULL, status = CASE WHEN status = 'invited' THEN 'active' ELSE status END WHERE id = ?", [hash, u.id]);
+      if (activating) await db.run('UPDATE invites SET expires_at = ? WHERE admin_id = ? AND accepted_at IS NULL', [nowIso, u.id]);
       await db.run('DELETE FROM settings WHERE key = ?', [forcePasswordChangeKey(u.id)]);
       await db.run('INSERT INTO settings (key, value, updated_by, updated_at) VALUES (?,?,?,?)', [forcePasswordChangeKey(u.id), JSON.stringify({ reason: 'admin_reset', at: nowIso, by: actor.id }), actor.id, nowIso]);
-      await auditCtx(c, db, { action: 'user.reset_password', objectType: 'admin', objectId: u.id, customerId: u.customer_id });
+      await auditCtx(c, db, { action: activating ? 'user.activate' : 'user.reset_password', objectType: 'admin', objectId: u.id, customerId: u.customer_id });
     });
     await revokeAllSessions(rt, u.id);
     return c.json({ ok: true, must_change_password: true });

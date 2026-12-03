@@ -31,6 +31,7 @@ export default function Access() {
   const [sp, setSp] = useSearchParams();
   const [u, setU] = useState<Draft>(blank);
   const [err, setErr] = useState('');
+  const [activated, setActivated] = useState<{ email: string; password: string }[]>([]);
   const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const canWrite = can('admin', 'write');
@@ -39,6 +40,18 @@ export default function Access() {
   const count = (key: string, filter?: string) => useQuery({ queryKey: ['/admin/v1/users', 'count', key], queryFn: () => api.get('/admin/v1/users', { query: { page_size: 1, filter }, schema: listOf(userSchema) }) }).data?.total; // eslint-disable-line react-hooks/rules-of-hooks
   const nAll = count('all'), nInv = count('inv', 'status:invited'), nExt = count('ext', 'external:1');
 
+  /** Kích hoạt thẳng các tài khoản đang "chờ xác nhận": đặt mật khẩu tạm ngẫu nhiên (bắt buộc đổi ở lần đăng nhập đầu), hiện một lần để gửi riêng. */
+  const activate = async (rows: { id: string; email: string; status: string }[]) => {
+    const out: { email: string; password: string }[] = [];
+    for (const r of rows) {
+      if (r.status !== 'invited') continue;
+      const password = genPassword();
+      const ok = await act(() => api.post(`/admin/v1/users/${r.id}/reset-password`, { body: { password } }), `Đã kích hoạt ${r.email}.`);
+      if (ok !== undefined) out.push({ email: r.email, password });
+    }
+    if (out.length) { setActivated(out); setCreated(null); }
+    else if (rows.length) setErr('Không có tài khoản nào ở trạng thái chờ xác nhận để kích hoạt.');
+  };
   const setRole = (role: Role) => setU((p) => ({ ...p, role, perms: clampForRole(role, structuredClone(ROLE_PRESET[role])) }));
   const editId = sp.get('user');
   useEffect(() => {
@@ -74,7 +87,12 @@ export default function Access() {
     { key: 'scope', label: 'Phạm vi', text: (r) => r.customer_name ?? 'Toàn hệ thống' },
     { key: 'perm', label: 'Quyền', num: true, text: (r) => r.perm_count ?? '', cell: (r) => (r.perm_count != null ? `${r.perm_count} quyền` : '—') },
     { key: 'status', label: 'Trạng thái', text: (r) => r.status, cell: (r) => <StatusTag status={r.status} /> },
-    { key: 'edit', label: '', cell: (r) => canWrite ? <Btn className="sm" onClick={() => setSp({ user: r.id })}>Sửa quyền</Btn> : null },
+    { key: 'edit', label: '', cell: (r) => canWrite ? (
+      <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+        <Btn className="sm" onClick={() => setSp({ user: r.id })}>Sửa quyền</Btn>
+        {r.status === 'invited' ? <Btn className="sm" tone="p" onClick={() => void activate([r])} aria-label={`Kích hoạt ngay ${r.email}`}>Kích hoạt ngay</Btn> : null}
+      </span>
+    ) : null },
   ];
   return (
     <>
@@ -90,6 +108,14 @@ export default function Access() {
           Đã tạo <b>{created.email}</b>. Mật khẩu tạm (chỉ hiện một lần, hãy gửi riêng cho người dùng): <b className="mono">{created.password}</b>{' '}
           <button type="button" className="btn sm" onClick={() => { void navigator.clipboard?.writeText(created.password).then(() => setCopied(true), () => undefined); }}>{copied ? 'Đã chép' : 'Sao chép'}</button>{' '}
           <button type="button" className="btn sm" onClick={() => setCreated(null)}>Ẩn</button>
+        </Note>
+      ) : null}
+      {activated.length ? (
+        <Note>
+          Đã kích hoạt {activated.length} tài khoản. Mật khẩu tạm (chỉ hiện một lần, gửi riêng cho từng người; họ phải đổi mật khẩu và bật 2FA ở lần đăng nhập đầu):
+          <ul style={{ margin: '6px 0' }}>{activated.map((a) => <li key={a.email}><b>{a.email}</b>: <span className="mono">{a.password}</span></li>)}</ul>
+          <button type="button" className="btn sm" onClick={() => { void navigator.clipboard?.writeText(activated.map((a) => `${a.email}\t${a.password}`).join('\n')).catch(() => undefined); }}>Sao chép tất cả</button>{' '}
+          <button type="button" className="btn sm" onClick={() => setActivated([])}>Ẩn</button>
         </Note>
       ) : null}
       <div className="g g21" id="nuCard">
@@ -138,8 +164,8 @@ export default function Access() {
       <div style={{ height: 18 }} />
       <ServerTable id="mb" endpoint="/admin/v1/users" itemSchema={userSchema} cols={cols} title="Thành viên quản trị" exportName="thanh-vien"
         filters={[{ key: 'role', label: 'Vai trò', options: ROLE_KEYS.map((r) => ({ value: r, label: ROLE_LABEL[r] })) }]}
-        bulk={canWrite ? [{ key: 'lock', label: 'Khóa', tone: 'd' }, { key: 'unlock', label: 'Mở khóa' }] : []}
-        onBulk={(k, ids, done) => void (async () => { for (const id of ids) await act(() => api.put(`/admin/v1/users/${id}`, { body: { status: k === 'lock' ? 'locked' : 'active' } }), k === 'lock' ? 'Đã khóa.' : 'Đã mở khóa.'); done(); })()} />
+        bulk={canWrite ? [{ key: 'activate', label: 'Kích hoạt ngay (chờ xác nhận)' }, { key: 'lock', label: 'Khóa', tone: 'd' }, { key: 'unlock', label: 'Mở khóa' }] : []}
+        onBulk={(k, ids, done) => void (async () => { if (k === 'activate') { const rows: { id: string; email: string; status: string }[] = []; for (const id of ids) { const m = await api.get(`/admin/v1/users/${id}`, { schema: userSchema }); rows.push({ id, email: m.email, status: m.status }); } await activate(rows); done(); return; } for (const id of ids) await act(() => api.put(`/admin/v1/users/${id}`, { body: { status: k === 'lock' ? 'locked' : 'active' } }), k === 'lock' ? 'Đã khóa.' : 'Đã mở khóa.'); done(); })()} />
       <Note>Quyền được kiểm tra ở máy chủ theo bảng phân quyền và vai trò; tài khoản ngoài còn bị giới hạn theo khách hàng trong mọi truy vấn.</Note>
     </>
   );
