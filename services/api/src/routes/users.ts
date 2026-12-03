@@ -158,9 +158,15 @@ export function userRoutes(): Hono<AppEnv> {
         customer_id: z.string().max(64).optional().nullable(),
         expires_at: z.string().optional().nullable(),
         permissions: permsSchema.optional(),
+        // Co `password` = tao truc tiep (khong gui email moi): tai khoan 'active', bat buoc doi mat khau o lan dang nhap dau. Khong co = gui email moi nhu cu.
+        password: z.string().min(1).max(128).optional(),
       }),
     );
     const external = isExternalRole(b.role);
+    if (b.password !== undefined) {
+      const policy = passwordPolicyError(b.password, { email: b.email });
+      if (policy) throw unprocessable(policy.replace('Mật khẩu mới', 'Mật khẩu tạm'), 'weak_password');
+    }
     if (external && !b.customer_id) throw unprocessable('Tài khoản ngoài bắt buộc chọn phạm vi khách hàng.', 'customer_required');
     if (!external && b.customer_id) throw unprocessable('Tài khoản nội bộ không gắn khách hàng.', 'customer_forbidden');
     if (b.expires_at && !isDate(b.expires_at.slice(0, 10))) throw unprocessable('Ngày hết hạn không hợp lệ.', 'bad_date');
@@ -176,19 +182,22 @@ export function userRoutes(): Hono<AppEnv> {
     if ((await rt.db.query('SELECT 1 AS x FROM admins WHERE email = ?', [b.email])).length) throw conflict('Email đã được dùng cho một tài khoản khác.', 'email_taken');
     const id = rt.id();
     const nowIso = rt.clock.now().toISOString();
+    const direct = b.password !== undefined;
+    const pwHash = direct ? await hashPassword(b.password!, scryptParams(rt)) : null;
     let later: (() => Promise<boolean>) | null = null;
     await rt.db.tx(async (db) => {
       await db.run(
-        `INSERT INTO admins (id, tenant_id, email, name, role, account_kind, customer_id, status, mfa_required, invited_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-        [id, actor.tenantId, b.email, b.name, b.role, external ? (b.role === 'partner' ? 'partner' : 'customer') : 'internal', b.customer_id ?? null, 'invited', 1, actor.id, nowIso],
+        `INSERT INTO admins (id, tenant_id, email, name, role, account_kind, customer_id, status, mfa_required, invited_by, created_at, password_hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [id, actor.tenantId, b.email, b.name, b.role, external ? (b.role === 'partner' ? 'partner' : 'customer') : 'internal', b.customer_id ?? null, direct ? 'active' : 'invited', 1, actor.id, nowIso, pwHash],
       );
       for (const o of useOverrides) await db.run('INSERT INTO admin_permissions (admin_id, module, action, allowed, updated_by, updated_at) VALUES (?,?,?,?,?,?)', [id, o.module, o.action, o.allowed ? 1 : 0, actor.id, nowIso]);
       if (b.phone || b.expires_at) await saveProfile(db, rt, id, { phone: b.phone ?? null, expires_at: b.expires_at ? (b.expires_at.length === 10 ? `${b.expires_at}T23:59:59.999Z` : b.expires_at) : null }, actor.id);
-      later = (await sendInvite(rt, db, { id, email: b.email, name: b.name, role: b.role, external }, actor.id)).sendLater;
-      await auditCtx(c, db, { action: 'user.invite', objectType: 'admin', objectId: id, customerId: b.customer_id ?? null, diff: { role: b.role, customer_id: b.customer_id ?? null, overrides: useOverrides.length } });
+      if (direct) await db.run('INSERT INTO settings (key, value, updated_by, updated_at) VALUES (?,?,?,?)', [forcePasswordChangeKey(id), JSON.stringify({ reason: 'admin_create', at: nowIso, by: actor.id }), actor.id, nowIso]);
+      else later = (await sendInvite(rt, db, { id, email: b.email, name: b.name, role: b.role, external }, actor.id)).sendLater;
+      await auditCtx(c, db, { action: direct ? 'user.create' : 'user.invite', objectType: 'admin', objectId: id, customerId: b.customer_id ?? null, diff: { role: b.role, customer_id: b.customer_id ?? null, overrides: useOverrides.length } });
     });
     const sent = later ? await (later as () => Promise<boolean>)() : false;
-    return c.json({ ...present(await loadUser(c, id)), invite_sent: sent }, 201);
+    return c.json({ ...present(await loadUser(c, id)), invite_sent: sent, ...(direct ? { must_change_password: true } : {}) }, 201);
   });
 
   r.post('/:id/resend-invite', requirePerm('admin', 'write'), async (c) => {
@@ -212,16 +221,18 @@ export function userRoutes(): Hono<AppEnv> {
     const b = await parseBody(c, z.object({ password: z.string().min(1).max(128) }));
     if (u.id === actor.id) throw forbidden('Hãy dùng chức năng đổi mật khẩu của chính mình.', 'self_modify');
     if (u.role === 'super_admin' && actor.role !== 'super_admin') throw forbidden('Chỉ Super Admin được đặt lại mật khẩu Super Admin.', 'escalation');
-    if (u.status === 'invited') throw conflict('Tài khoản chưa kích hoạt: hãy gửi lại lời mời.', 'invalid_state');
+    // Tài khoản đang "chờ xác nhận" (mời qua email): Super admin/quản trị có thể kích hoạt thẳng bằng mật khẩu tạm, không cần người dùng bấm liên kết mời.
+    const activating = u.status === 'invited';
     const policy = passwordPolicyError(b.password, { email: u.email });
     if (policy) throw unprocessable(policy.replace('Mật khẩu mới', 'Mật khẩu tạm'), 'weak_password');
     const hash = await hashPassword(b.password, scryptParams(rt));
     const nowIso = rt.clock.now().toISOString();
     await rt.db.tx(async (db) => {
-      await db.run('UPDATE admins SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?', [hash, u.id]);
+      await db.run("UPDATE admins SET password_hash = ?, failed_logins = 0, locked_until = NULL, status = CASE WHEN status = 'invited' THEN 'active' ELSE status END WHERE id = ?", [hash, u.id]);
+      if (activating) await db.run('UPDATE invites SET expires_at = ? WHERE admin_id = ? AND accepted_at IS NULL', [nowIso, u.id]);
       await db.run('DELETE FROM settings WHERE key = ?', [forcePasswordChangeKey(u.id)]);
       await db.run('INSERT INTO settings (key, value, updated_by, updated_at) VALUES (?,?,?,?)', [forcePasswordChangeKey(u.id), JSON.stringify({ reason: 'admin_reset', at: nowIso, by: actor.id }), actor.id, nowIso]);
-      await auditCtx(c, db, { action: 'user.reset_password', objectType: 'admin', objectId: u.id, customerId: u.customer_id });
+      await auditCtx(c, db, { action: activating ? 'user.activate' : 'user.reset_password', objectType: 'admin', objectId: u.id, customerId: u.customer_id });
     });
     await revokeAllSessions(rt, u.id);
     return c.json({ ok: true, must_change_password: true });
