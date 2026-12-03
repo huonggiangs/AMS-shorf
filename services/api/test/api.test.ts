@@ -541,6 +541,17 @@ describe('lich phat, man hinh, nguoi dung, doi tac', () => {
     expect(ok.body.customer_id).toBe(K001);
     expect((await admin.json('POST', '/admin/v1/users', { name: 'Khach', email: 'khach.moi@x.vn', role: 'customer', customer_id: K001 })).status).toBe(409);
   });
+
+  it('tao truc tiep voi mat khau tam: active, bat buoc doi mat khau, mat khau yeu bi tu choi', async () => {
+    const base = { name: 'Nhan vien', email: 'nv.truc.tiep@x.vn', role: 'content_manager' };
+    expect((await admin.json('POST', '/admin/v1/users', { ...base, password: 'yeu' })).status).toBe(422);
+    const ok = await admin.json('POST', '/admin/v1/users', { ...base, password: 'Mat-khau-tam-2026' });
+    expect(ok.status).toBe(201);
+    expect(ok.body.status).toBe('active');
+    expect(ok.body.must_change_password).toBe(true);
+    expect(ok.body.invite_sent).toBe(false);
+    expect((await admin.json('POST', '/admin/v1/users', { ...base, password: 'Mat-khau-tam-2026' })).status).toBe(409);
+  });
 });
 
 describe('khac', () => {

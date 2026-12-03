@@ -81,10 +81,8 @@ export default function Login() {
   return (
     <div className={`tvn ${ui.dark ? 'dark' : ''}`} style={{ display: 'grid', placeItems: 'center', padding: 16 }}>
       <main style={{ width: 'min(420px,100%)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18, justifyContent: 'center' }}>
-          <span style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--pri)', color: '#fff', display: 'grid', placeItems: 'center' }}>
-            <Icon n="tv" />
-          </span>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, marginBottom: 18 }}>
+          <img src="/logo.png" alt="AMS" width={120} height={120} style={{ objectFit: 'contain', display: 'block' }} />
           <b style={{ fontSize: 22 }}>AMS</b>
         </div>
         <div className="card cp">

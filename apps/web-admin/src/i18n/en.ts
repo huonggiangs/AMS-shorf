@@ -65,6 +65,7 @@ export const EN: Record<string, string> = {
  "Tải nội dung mới": "Upload media",
  "Thêm đối tác": "Add partner",
  "Mời người dùng": "Invite user",
+ "Thêm người dùng": "Add user",
  "Hiển thị": "Showing",
  "trên": "of",
  "Quản lý thiết bị": "Device management",

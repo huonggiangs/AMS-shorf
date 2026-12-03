@@ -15,8 +15,14 @@ import { ROLE_HELP, ROLE_LABEL } from '../lib/status';
 import { ROLE_PRESET, clampForRole, isExternalRole, permCount } from '../lib/rbac';
 
 const ROLE_KEYS = Object.keys(ROLE_LABEL) as Role[];
-interface Draft { id: string; name: string; email: string; phone: string; role: Role; customer_id: string; expires_at: string; perms: Permissions }
-const blank = (): Draft => ({ id: '', name: '', email: '', phone: '', role: 'content_manager', customer_id: '', expires_at: '', perms: structuredClone(ROLE_PRESET.content_manager) });
+interface Draft { id: string; name: string; email: string; phone: string; role: Role; customer_id: string; expires_at: string; perms: Permissions; mode: 'invite' | 'direct'; password: string }
+const blank = (): Draft => ({ id: '', name: '', email: '', phone: '', role: 'content_manager', customer_id: '', expires_at: '', perms: structuredClone(ROLE_PRESET.content_manager), mode: 'invite', password: '' });
+/** Mật khẩu tạm ngẫu nhiên, đạt chính sách (>= 12 ký tự, chữ hoa/thường/số); không dùng ký tự dễ nhầm. */
+function genPassword(): string {
+  const pick = (set: string, n: number) => Array.from(crypto.getRandomValues(new Uint32Array(n)), (x) => set[x % set.length]).join('');
+  const chars = pick('ABCDEFGHJKLMNPQRSTUVWXYZ', 3) + pick('abcdefghijkmnpqrstuvwxyz', 6) + pick('23456789', 3) + pick('-_@#', 1);
+  return Array.from(chars).sort(() => 0.5 - Math.random()).join('');
+}
 
 export default function Access() {
   const t = useT();
@@ -25,6 +31,8 @@ export default function Access() {
   const [sp, setSp] = useSearchParams();
   const [u, setU] = useState<Draft>(blank);
   const [err, setErr] = useState('');
+  const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
+  const [copied, setCopied] = useState(false);
   const canWrite = can('admin', 'write');
   const ext = isExternalRole(u.role);
   const custs = useQuery({ queryKey: ['/admin/v1/customers', 'pick'], queryFn: () => api.get('/admin/v1/customers', { query: { page_size: 200 }, schema: listOf(customerSchema) }) });
@@ -40,7 +48,7 @@ export default function Access() {
         const m = await api.get(`/admin/v1/users/${editId}`, { schema: userSchema });
         const p = (await api.get(`/admin/v1/permissions/${editId}`)) as { permissions?: Permissions } | Permissions;
         const perms = (p as { permissions?: Permissions }).permissions ?? (p as Permissions);
-        setU({ id: m.id, name: m.name ?? '', email: m.email, phone: m.phone ?? '', role: m.role as Role, customer_id: m.customer_id ?? '', expires_at: m.expires_at?.slice(0, 10) ?? '', perms: clampForRole(m.role, perms) });
+        setU({ id: m.id, name: m.name ?? '', email: m.email, phone: m.phone ?? '', role: m.role as Role, customer_id: m.customer_id ?? '', expires_at: m.expires_at?.slice(0, 10) ?? '', perms: clampForRole(m.role, perms), mode: 'invite', password: '' });
         document.getElementById('nuCard')?.scrollIntoView?.({ behavior: 'smooth' });
       } catch (e) { setErr(errMsg(e)); }
     })();
@@ -51,11 +59,13 @@ export default function Access() {
     if (!u.id && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(u.email)) return setErr('Email không hợp lệ.');
     if (!u.id && !u.name.trim()) return setErr('Nhập họ tên.');
     if (ext && !u.customer_id) return setErr('Tài khoản ngoài bắt buộc chọn phạm vi khách hàng.');
+    if (!u.id && u.mode === 'direct' && u.password.length < 12) return setErr('Mật khẩu tạm tối thiểu 12 ký tự, gồm chữ hoa, chữ thường và chữ số.');
     const perms = clampForRole(u.role, u.perms);
+    const direct = !u.id && u.mode === 'direct';
     const r = u.id
       ? await act(async () => { await api.put(`/admin/v1/permissions/${u.id}`, { body: { permissions: perms } }); await api.put(`/admin/v1/users/${u.id}`, { body: { role: u.role, customer_id: u.customer_id || null, expires_at: u.expires_at || null } }); return true; }, 'Đã lưu thay đổi.')
-      : await act(() => api.post('/admin/v1/users', { body: { name: u.name.trim(), email: u.email.trim(), phone: u.phone || undefined, role: u.role, customer_id: ext ? u.customer_id : undefined, expires_at: ext && u.expires_at ? u.expires_at : undefined, permissions: perms } }), 'Đã gửi email mời, liên kết kích hoạt hết hạn sau 72 giờ.');
-    if (r !== undefined) { setU(blank()); setSp({}); }
+      : await act(() => api.post('/admin/v1/users', { body: { name: u.name.trim(), email: u.email.trim(), phone: u.phone || undefined, role: u.role, customer_id: ext ? u.customer_id : undefined, expires_at: ext && u.expires_at ? u.expires_at : undefined, permissions: perms, ...(direct ? { password: u.password } : {}) } }), direct ? 'Đã tạo tài khoản. Hãy gửi mật khẩu tạm cho người dùng.' : 'Đã gửi email mời, liên kết kích hoạt hết hạn sau 72 giờ.');
+    if (r !== undefined) { if (direct) { setCreated({ email: u.email.trim(), password: u.password }); setCopied(false); } else setCreated(null); setU(blank()); setSp({}); }
   };
 
   const cols: Col<AdminUser>[] = [
@@ -68,16 +78,31 @@ export default function Access() {
   ];
   return (
     <>
-      <PageHead title="Người dùng & Phân quyền" sub="Cấp quyền cho đội nội dung, tài chính và vận hành." actions={canWrite ? <Btn tone="p" icon="plus" onClick={() => { setU(blank()); setSp({}); }}>{t('Mời người dùng')}</Btn> : null} />
+      <PageHead title="Người dùng & Phân quyền" sub="Cấp quyền cho đội nội dung, tài chính và vận hành." actions={canWrite ? <Btn tone="p" icon="plus" onClick={() => { setU(blank()); setSp({}); }}>{t('Thêm người dùng')}</Btn> : null} />
       <div className="g g4">
         <Kpi label="Tài khoản" icon="users" value={nAll ?? '—'} foot="Nội bộ và ngoài" />
         <Kpi label="Tài khoản ngoài" icon="img" value={nExt ?? '—'} foot="Khách hàng, đối tác" />
         <Kpi label="Chờ xác nhận" icon="clock" value={nInv ?? '—'} foot="Lời mời" />
         <Kpi label="Duyệt ngân sách" icon="card" value="Super admin" foot="Không kế thừa" />
       </div>
+      {created ? (
+        <Note>
+          Đã tạo <b>{created.email}</b>. Mật khẩu tạm (chỉ hiện một lần, hãy gửi riêng cho người dùng): <b className="mono">{created.password}</b>{' '}
+          <button type="button" className="btn sm" onClick={() => { void navigator.clipboard?.writeText(created.password).then(() => setCopied(true), () => undefined); }}>{copied ? 'Đã chép' : 'Sao chép'}</button>{' '}
+          <button type="button" className="btn sm" onClick={() => setCreated(null)}>Ẩn</button>
+        </Note>
+      ) : null}
       <div className="g g21" id="nuCard">
         <div className="card cp">
           <div className="ch"><div><h2>{u.id ? 'Sửa quyền người dùng' : 'Tạo người dùng'}</h2><p>{u.id ? u.email : 'Nhập thông tin, chọn vai trò rồi tinh chỉnh quyền ở bên cạnh.'}</p></div>{u.id ? <Tag tone="info">Đang sửa</Tag> : null}</div>
+          {!u.id ? (
+            <Field label="Cách tạo tài khoản" hint={u.mode === 'direct' ? 'Tài khoản dùng được ngay. Người dùng bắt buộc đổi mật khẩu và bật 2FA ở lần đăng nhập đầu.' : 'Hệ thống gửi email chứa liên kết kích hoạt (hết hạn sau 72 giờ).'}>
+              <select aria-label="Cách tạo tài khoản" value={u.mode} onChange={(e) => setU({ ...u, mode: e.target.value as Draft['mode'], password: e.target.value === 'direct' && !u.password ? genPassword() : u.password })}>
+                <option value="invite">Gửi email mời</option>
+                <option value="direct">Tạo ngay với mật khẩu tạm</option>
+              </select>
+            </Field>
+          ) : null}
           <Field label="Họ tên"><input value={u.name} onChange={(e) => setU({ ...u, name: e.target.value })} placeholder="Nguyễn Văn A" readOnly={!!u.id} /></Field>
           <Field label="Email"><input type="email" value={u.email} onChange={(e) => setU({ ...u, email: e.target.value })} placeholder="ten@congty.vn" readOnly={!!u.id} /></Field>
           <Field label="Số điện thoại"><input value={u.phone} onChange={(e) => setU({ ...u, phone: e.target.value })} placeholder="09x xxx xxxx" readOnly={!!u.id} /></Field>
@@ -88,11 +113,19 @@ export default function Access() {
               {custs.data?.items.map((c) => <option key={c.id} value={c.id}>{c.short_name ?? c.legal_name}</option>)}
             </select>
           </Field>
+          {!u.id && u.mode === 'direct' ? (
+            <Field label="Mật khẩu tạm" hint="Tối thiểu 12 ký tự, có chữ hoa, chữ thường, chữ số; không chứa phần đầu email.">
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input aria-label="Mật khẩu tạm" className="mono" value={u.password} onChange={(e) => setU({ ...u, password: e.target.value })} autoComplete="off" />
+                <button type="button" className="btn sm" onClick={() => setU({ ...u, password: genPassword() })}>Tạo ngẫu nhiên</button>
+              </div>
+            </Field>
+          ) : null}
           {ext ? <Field label="Hết hạn tài khoản (tùy chọn)"><input type="date" value={u.expires_at} onChange={(e) => setU({ ...u, expires_at: e.target.value })} /></Field> : null}
-          <div className="note" style={{ margin: '12px 0 0' }}><Icon n="shield" /><span>Hệ thống gửi email mời, liên kết kích hoạt hết hạn sau 72 giờ, bắt buộc bật 2FA{ext ? ' và chỉ thấy dữ liệu của khách hàng được chọn.' : '.'}</span></div>
+          <div className="note" style={{ margin: '12px 0 0' }}><Icon n="shield" /><span>{!u.id && u.mode === 'direct' ? 'Tài khoản tạo ngay, bắt buộc đổi mật khẩu và bật 2FA ở lần đăng nhập đầu' : 'Hệ thống gửi email mời, liên kết kích hoạt hết hạn sau 72 giờ, bắt buộc bật 2FA'}{ext ? ' và chỉ thấy dữ liệu của khách hàng được chọn.' : '.'}</span></div>
           {err ? <p role="alert" style={{ color: 'var(--bad)', margin: '10px 0 0' }}>{err}</p> : null}
           <div className="acts" style={{ marginTop: 16 }}>
-            <Btn tone="p" disabled={!canWrite} onClick={() => void save()}>{u.id ? 'Lưu thay đổi' : 'Tạo và gửi lời mời'}</Btn>
+            <Btn tone="p" disabled={!canWrite} onClick={() => void save()}>{u.id ? 'Lưu thay đổi' : u.mode === 'direct' ? 'Tạo tài khoản' : 'Tạo và gửi lời mời'}</Btn>
             <Btn onClick={() => setU((p) => ({ ...p, perms: clampForRole(p.role, structuredClone(ROLE_PRESET[p.role])) }))}>Đặt lại theo vai trò</Btn>
             {u.id ? <Btn onClick={() => { setU(blank()); setSp({}); }}>Hủy sửa</Btn> : null}
           </div>

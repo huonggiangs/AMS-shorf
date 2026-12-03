@@ -7879,7 +7879,7 @@ paths:
       x-ams-permission:
         module: admin
         action: view
-      x-ams-source: services/api/src/routes/users.ts:303
+      x-ams-source: services/api/src/routes/users.ts:312
       description: |-
         Quyền cần có: mô-đun `admin`, hành động `view` (kiểm ở máy chủ; ma trận mặc định ở packages/config/src/rbac.ts).
 
@@ -7913,7 +7913,7 @@ paths:
       x-ams-permission:
         module: admin
         action: write
-      x-ams-source: services/api/src/routes/users.ts:315
+      x-ams-source: services/api/src/routes/users.ts:324
       description: |-
         Quyền cần có: mô-đun `admin`, hành động `write` (kiểm ở máy chủ; ma trận mặc định ở packages/config/src/rbac.ts).
 
@@ -9862,7 +9862,7 @@ paths:
       x-ams-permission:
         module: admin
         action: write
-      x-ams-source: services/api/src/routes/users.ts:230
+      x-ams-source: services/api/src/routes/users.ts:239
       description: |-
         Quyền cần có: mô-đun `admin`, hành động `write` (kiểm ở máy chủ; ma trận mặc định ở packages/config/src/rbac.ts).
 
@@ -9902,7 +9902,7 @@ paths:
       x-ams-permission:
         module: admin
         action: write
-      x-ams-source: services/api/src/routes/users.ts:194
+      x-ams-source: services/api/src/routes/users.ts:203
       description: |-
         Quyền cần có: mô-đun `admin`, hành động `write` (kiểm ở máy chủ; ma trận mặc định ở packages/config/src/rbac.ts).
 
@@ -9938,7 +9938,7 @@ paths:
       x-ams-permission:
         module: admin
         action: write
-      x-ams-source: services/api/src/routes/users.ts:208
+      x-ams-source: services/api/src/routes/users.ts:217
       description: |-
         Quyền cần có: mô-đun `admin`, hành động `write` (kiểm ở máy chủ; ma trận mặc định ở packages/config/src/rbac.ts).
 
@@ -14994,6 +14994,10 @@ components:
             type: array
             items:
               type: string
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
       required:
         - name
         - email
