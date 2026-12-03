@@ -40,12 +40,11 @@ export function isElevatorDims(w?: number | null, h?: number | null): boolean {
   const near = (a: number, b: number, tol = 0.02) => Math.abs(a - b) / b <= tol;
   return near(w / h, 9 / 16) && w >= 720 * 0.98 && w <= 2160 * 1.02 && h >= 1280 * 0.98 && h <= 3840 * 1.02;
 }
-/** Tran dung luong VIDEO (MB): thang may (HD-4K) 200 MB; TV/LED 100 MB. Khop videoMaxBytes() cua API. */
-export const VIDEO_LIMIT_MB = { elevator: 200, other: 100 } as const;
+/** Tran dung luong VIDEO (MB): thang may (HD-4K) 200 MB; TV 200 MB; LED 100 MB (may chu kiem tra lai). Khop videoMaxBytes() cua API. */
+export const VIDEO_LIMIT_MB = { elevator: 200, other: 200 } as const;
 export const videoLimitMb = (w?: number | null, h?: number | null): number => (isElevatorDims(w, h) ? VIDEO_LIMIT_MB.elevator : VIDEO_LIMIT_MB.other);
 
-/** Allowed link sources for media import
-import (domain check). */
+/** Allowed link sources for media import (domain check). */
 export type LinkSource = 'youtube' | 'drive' | 'dropbox' | 'url';
 export function checkMediaUrl(source: LinkSource, raw: string): { ok: boolean; message: string } {
   let u: URL;

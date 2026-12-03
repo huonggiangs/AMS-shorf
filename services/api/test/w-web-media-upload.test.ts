@@ -237,15 +237,15 @@ describe('luong day du tren runtime kieu Cloudflare', () => {
     const big = await mk({ size_bytes: 202 * MB }); // tep that cua nguoi dung: 202 MB
     expect(big.status).toBe(422);
     expect(big.body.error.code).toBe('file_too_large');
-    expect(big.body.error.message).toMatch(/giới hạn 100 MB/);
+    expect(big.body.error.message).toMatch(/giới hạn 200 MB/);
     const k4 = await mk({ width: 3840, height: 2160, size_bytes: 80 * MB });
     expect(k4.status).toBe(422);
     expect(k4.body.error.code).toBe('video_resolution_too_high');
     expect(k4.body.error.message).toMatch(/1920×1080/);
-    const longTv = await mk({ duration_sec: 232 });
+    const longTv = await mk({ duration_sec: 481 });
     expect(longTv.status).toBe(422);
     expect(longTv.body.error.code).toBe('duration_out_of_range');
-    expect(longTv.body.error.message).toMatch(/5 đến 60 giây/);
+    expect(longTv.body.error.message).toMatch(/5 đến 480 giây/);
     const longElev = await mk({ width: 1080, height: 1920, duration_sec: 312 });
     expect(longElev.body.error.message).toMatch(/10 đến 30 giây/);
     expect((await mk({ size_bytes: 90 * MB })).status).toBe(201); // H.264 1080p 30 s 90 MB: duoc cap URL (PUT thang len R2, khong qua Worker)

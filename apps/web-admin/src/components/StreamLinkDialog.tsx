@@ -60,7 +60,7 @@ export function StreamLinkDialog({ open, onClose }: { open: boolean; onClose: ()
         <Field label="Liên kết video (https)" hint="Dán liên kết YouTube (công khai, cho phép nhúng) hoặc Google Drive (Bất kỳ ai có liên kết) — tối đa 8 phút, ngang 16:9, hệ thống chỉ lưu liên kết, không lưu video. Hoặc liên kết tệp .mp4/.webm, luồng HLS (.m3u8)/DASH (.mpd). TV phát trực tiếp từ liên kết: hệ thống KHÔNG tải, chuyển mã hay giảm chất lượng (2K–8K, mọi bitrate/fps đều nhận). Băng thông do nơi lưu trữ và TV chịu. Không dùng được trang YouTube/Vimeo/Drive.">
           <input type="url" placeholder="https://youtu.be/… hoặc https://drive.google.com/file/d/…/view" value={url} onChange={(e) => setUrl(e.target.value)} required aria-label="Liên kết video" />
         </Field>
-        <Field label="Thời lượng video (giây)" hint="Bắt buộc. TV: 5–60 giây (link YouTube/Drive: 5–480 giây = 8 phút); thang máy: 10–30; LED: 5–15. Lượt hiển thị hợp lệ khi TV phát đủ 90% thời lượng này.">
+        <Field label="Thời lượng video (giây)" hint="Bắt buộc. TV: 5–480 giây (8 phút); thang máy: 10–30; LED: 5–15. Lượt hiển thị hợp lệ khi TV phát đủ 90% thời lượng này.">
           <input type="number" min={1} max={480} step={1} value={dur} onChange={(e) => setDur(e.target.value)} required aria-label="Thời lượng video (giây)" />
         </Field>
         <Field label="Loại màn hình">

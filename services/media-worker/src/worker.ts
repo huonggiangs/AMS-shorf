@@ -92,7 +92,7 @@ export function createMediaWorker(rt: Runtime, opts: WorkerOptions = {}) {
     const hires = target === 'elevator' && Number(row.px_w ?? 0) > 1080;
     const isVideo = (row.mime ?? '').toLowerCase().startsWith('video/');
     const typeMb = hires ? ELEVATOR_HIRES_LIMIT_MB : target ? SIZE_LIMIT_MB[target] : SIZE_LIMIT_MB.tv;
-    const capMb = isVideo ? (target === 'elevator' ? ELEVATOR_VIDEO_LIMIT_MB : Math.min(typeMb, VIDEO_LIMIT_MB)) : typeMb;
+    const capMb = isVideo ? (target === 'elevator' || target === 'tv' ? ELEVATOR_VIDEO_LIMIT_MB : Math.min(typeMb, VIDEO_LIMIT_MB)) : typeMb;
     const limit = Math.min(maxBytes, capMb * MB);
     if (head.size > limit) return reject(row, 'file_too_large', `Tệp ${(head.size / MB).toFixed(1)} MB vượt giới hạn ${Math.floor(limit / MB)} MB.`, { scan: 'unscanned' });
     const bytes = await rt.objects.get(key);

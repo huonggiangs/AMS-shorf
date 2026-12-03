@@ -40,7 +40,7 @@ describe('assessSource: quyet dinh can / khong can chuyen', () => {
   });
   it('qua 200 MB (thang may) / 100 MB (TV), qua 4K / qua Full HD TV, nho hon HD thang may: bat buoc', () => {
     expect(assessSource(src({ sizeBytes: 202 * MB }), 'elevator').required).toContain('too_big');
-    expect(assessSource(src({ sizeBytes: 150 * MB, width: 1920, height: 1080 }), 'tv').required).toContain('too_big');
+    expect(assessSource(src({ sizeBytes: 202 * MB, width: 1920, height: 1080 }), 'tv').required).toContain('too_big');
     expect(assessSource(src({ width: 2400, height: 4267 }), 'elevator').required).toContain('res_high');
     expect(assessSource(src({ width: 3840, height: 2160 }), 'tv').required).toContain('res_high');
     expect(assessSource(src({ width: 540, height: 960 }), 'elevator').required).toContain('res_low');
@@ -50,15 +50,16 @@ describe('assessSource: quyet dinh can / khong can chuyen', () => {
   });
   it('thoi luong: qua dai -> can cat (trimTo = tran); qua ngan -> khong sua duoc; trong khoang -> khong gi', () => {
     expect(assessSource(src({ durationSec: 232.5 }), 'elevator').trimTo).toBe(30);
-    expect(assessSource(src({ durationSec: 232.5, width: 1920, height: 1080 }), 'tv').trimTo).toBe(60);
+    expect(assessSource(src({ durationSec: 232.5, width: 1920, height: 1080 }), 'tv').trimTo).toBeNull();
+    expect(assessSource(src({ durationSec: 500, width: 1920, height: 1080 }), 'tv').trimTo).toBe(480);
     expect(assessSource(src({ durationSec: 4 }), 'elevator').blockers).toContain('too_short');
     expect(assessSource(src({ durationSec: 30.3 }), 'elevator').trimTo).toBeNull();
   });
-  it('tep that: Silhouette of Vietnam 4K WebM AV1 202 MB 232 giay (16:9) -> TV: bat buoc chuyen + cat 60 giay; thang may: bat buoc (AV1 + ngang + 202 MB), cat 30 giay', () => {
+  it('tep that: Silhouette of Vietnam 4K WebM AV1 202 MB 232 giay (16:9) -> TV: bat buoc chuyen (khong can cat, <= 480 giay); thang may: bat buoc (AV1 + ngang + 202 MB), cat 30 giay', () => {
     const real = src({ width: 3840, height: 2160, durationSec: 232.5, codec: 'av1', container: 'webm', sizeBytes: 202 * MB, bitrateBps: 7_000_000 });
     const tv = assessSource(real, 'tv');
     expect(tv.required).toEqual(expect.arrayContaining(['codec_unsupported', 'too_big', 'res_high']));
-    expect(tv.trimTo).toBe(60);
+    expect(tv.trimTo).toBeNull();
     const el = assessSource(real, 'elevator');
     expect(el.required).toEqual(expect.arrayContaining(['codec_unsupported', 'wrong_ratio']));
     expect(el.trimTo).toBe(30);
@@ -93,7 +94,7 @@ describe('pickSettings: thong so theo loai man', () => {
     expect(pickSettings(long, 'elevator', { trim: false }).settings.trimEndSec).toBeNull();
   });
   it('dung luong: bitrate duoc ha de ket qua <= tran 200/100 MB (de lai 8%); khong ha duoc thi tooBig', () => {
-    const r = pickSettings(src({ durationSec: 232.5, width: 3840, height: 2160 }), 'tv'); // TV 100 MB cho 232 giay -> ~3 Mbps
+    const r = pickSettings(src({ durationSec: 480, width: 3840, height: 2160 }), 'tv'); // TV 200 MB cho 480 giay -> ~3 Mbps
     expect(r.settings.videoBps).toBeLessThan(6_000_000);
     expect(r.estimatedBytes).toBeLessThanOrEqual(RULES.tv.maxBytes * 0.93);
     const huge = pickSettings(src({ durationSec: 3000 }), 'elevator');
