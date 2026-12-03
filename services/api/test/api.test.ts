@@ -447,7 +447,7 @@ describe('tai media: kiem tra kich thuoc va han muc', () => {
     const yt = await lan.json('POST', '/portal/v1/media/import', { source: 'youtube', url: 'https://www.youtube.com/watch?v=abc123' });
     expect(yt.status).toBe(422);
     expect(yt.body.error.code).toBe('youtube_unsupported');
-    expect(yt.body.error.message).toMatch(/Chưa hỗ trợ tải từ YouTube/);
+    expect(yt.body.error.message).toMatch(/không tải video YouTube về/);
     const ok = await lan.json('POST', '/portal/v1/media/import', { source: 'drive', url: 'https://drive.google.com/file/d/1cfoXZesra4gI_XZNDOFXMpYXo2BgFIvF/view?usp=sharing' });
     expect(ok.status).toBe(201);
     expect(ok.body.source).toBe('gdrive');

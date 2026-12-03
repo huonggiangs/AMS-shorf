@@ -87,7 +87,7 @@ describe('phan tich lien ket (don vi)', () => {
     expect(d.start.toString()).toBe(`https://drive.usercontent.google.com/download?id=${FILE_ID}&export=download&confirm=t`);
     const x = planImport('dropbox', 'https://www.dropbox.com/s/abc/file.mp4?dl=0', false);
     expect(x.start.searchParams.get('dl')).toBe('1');
-    expect(() => planImport('youtube', 'https://www.youtube.com/watch?v=abc', true)).toThrow(/Chưa hỗ trợ tải từ YouTube/);
+    expect(() => planImport('youtube', 'https://www.youtube.com/watch?v=abc', true)).toThrow(/không tải video YouTube về/);
     expect(() => planImport('url', 'https://cdn.example.com/a.mp4', false)).toThrow(/chỉ nhập từ Google Drive/);
     expect(planImport('url', 'https://cdn.example.com/a.mp4', true).start.hostname).toBe('cdn.example.com');
     expect(() => planImport('url', 'https://127.0.0.1/a.mp4', true)).toThrow();

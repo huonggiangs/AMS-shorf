@@ -147,7 +147,7 @@ describe('POST /admin/v1/media/link: tao creative stream', () => {
   it('thoi luong bat buoc + theo loai man hinh; thang may can do phan giai dung', async () => {
     remotes.set(URL1, { headers: H(), body: mp4(1920, 1080, 15) });
     expect((await link(admin, { url: URL1, customer_id: K001 })).status).toBe(422);
-    const long = await link(admin, { url: URL1, customer_id: K001, duration_sec: 120 });
+    const long = await link(admin, { url: URL1, customer_id: K001, duration_sec: 481 });
     expect(long.body.error.code).toBe('duration_out_of_range');
     const el = await link(admin, { url: URL1, customer_id: K001, duration_sec: 15, target_type: 'elevator' });
     expect(el.body.error.code).toBe('dimensions_required');
