@@ -26,7 +26,7 @@ import { requirePerm } from '../auth/middleware.js';
 import { can } from '@ams/config';
 import { autoApprovePrivileged } from '../lib/auto-approve.js';
 import { assertAttestVersion, assertMayAttest, attestInputSchema, attestationHistory, attestationStatus, presentAttestation, recordAttestation, revokeAttestations } from '../lib/attestation.js';
-import { AD_FORMATS, STREAM_KINDS, STREAM_MIME, isAdFormat, parseOverlay, sha256Hex, validateStreamUrl, type CreativeOverlay } from '@ams/shared';
+import { AD_FORMATS, EMBED_MAX_SECONDS, STREAM_KINDS, isEmbedKind, parseVideoRef, ratioIs16x9, STREAM_MIME, isAdFormat, parseOverlay, sha256Hex, validateStreamUrl, type CreativeOverlay } from '@ams/shared';
 import { ProbeError, probeStreamUrl, streamBinding, type StreamProbe } from '../lib/stream-probe.js';
 import { REASON_UNSCANNED, adoptProbe, assertStreamApprovable, detailOf, loadStream, markStreamApproved, presentStream, type StreamRow } from '../lib/video-link.js';
 import { writeAudit } from '../lib/audit.js';
@@ -831,8 +831,15 @@ export function mediaRoutes(external: boolean): Hono<AppEnv> {
     const chk = validateStreamUrl(b.url);
     if (!chk.ok) throw unprocessable(chk.message, chk.code);
     const target: TargetType = b.target_type ? dbTarget(b.target_type) : 'tv';
+    const ref = parseVideoRef(b.url);
+    const embed = !!ref && isEmbedKind(ref.kind);
     const range = DURATION_RANGE[target];
-    if (range && (b.duration_sec < range[0] || b.duration_sec > range[1])) throw unprocessable(`Thời lượng phải từ ${range[0]} đến ${range[1]} giây cho loại màn này.`, 'duration_out_of_range');
+    if (embed) {
+      // YouTube / Google Drive: toi da 8 phut, chi ngang 16:9, chi luu lien ket (khong ton dung luong R2/D1)
+      if (target !== 'tv') throw unprocessable('Liên kết YouTube/Google Drive hiện chỉ dùng cho màn TV.', 'embed_tv_only');
+      if (b.duration_sec < 5 || b.duration_sec > EMBED_MAX_SECONDS) throw unprocessable(`Video YouTube/Google Drive phải dài từ 5 đến ${EMBED_MAX_SECONDS} giây (tối đa 8 phút).`, 'duration_out_of_range');
+      if (b.width && b.height && !ratioIs16x9(b.width, b.height)) throw unprocessable('Chỉ nhận video ngang tỷ lệ 16:9.', 'ratio_not_16x9');
+    } else if (range && (b.duration_sec < range[0] || b.duration_sec > range[1])) throw unprocessable(`Thời lượng phải từ ${range[0]} đến ${range[1]} giây cho loại màn này.`, 'duration_out_of_range');
     if (target !== 'tv') {
       // thang may/LED khong tu co gian: can do phan giai dung de manifest chon dung nhom (TV thi KHONG kiem tra do phan giai: 2K-8K deu nhan)
       if (!b.width || !b.height) throw unprocessable('Màn thang máy/LED cần khai báo đúng độ phân giải video (rộng × cao).', 'dimensions_required');
@@ -843,9 +850,24 @@ export function mediaRoutes(external: boolean): Hono<AppEnv> {
     const quota = await quotaOf(rt, customerId);
     await checkQuotas(rt, customerId, 0, quota);
 
+    let ytTitle: string | null = null;
+    if (ref?.kind === 'youtube') {
+      // oEmbed: xac nhan video ton tai, cong khai, cho phep nhung, va la video ngang. Loi mang => bo qua (nguoi duyet van phai xem that).
+      try {
+        const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(ref.canonical)}`, { signal: AbortSignal.timeout(5000) });
+        if (r.status === 404 || r.status === 401 || r.status === 403) throw unprocessable('Video YouTube không tồn tại, ở chế độ riêng tư hoặc không cho nhúng. Đặt video ở chế độ Công khai/Không công khai và bật "Cho phép nhúng".', 'youtube_unavailable');
+        if (r.ok) {
+          const j = (await r.json()) as { title?: string; width?: number; height?: number };
+          ytTitle = typeof j.title === 'string' ? j.title.slice(0, 200) : null;
+          if (j.width && j.height && j.height > j.width) throw unprocessable('Chỉ nhận video ngang tỷ lệ 16:9 (video này là video dọc/Shorts).', 'ratio_not_16x9');
+        }
+      } catch (e) {
+        if (e instanceof Error && e.name !== 'TimeoutError' && e.name !== 'TypeError' && e.name !== 'AbortError') throw e;
+      }
+    }
     let p: StreamProbe;
     try {
-      p = await probeStreamUrl(chk.url.toString(), { kind: b.kind ?? null });
+      p = await probeStreamUrl(chk.url.toString(), { kind: embed ? ref!.kind : b.kind ?? null });
     } catch (e) {
       probeToHttp(e);
     }
@@ -858,7 +880,7 @@ export function mediaRoutes(external: boolean): Hono<AppEnv> {
     const url = chk.url.toString();
     const nowIso = rt.clock.now().toISOString();
     const binding = await streamBinding(url, probe);
-    const name = (b.name || decodeURIComponent(chk.url.pathname.split('/').filter(Boolean).pop() ?? '') || chk.host).slice(0, 200);
+    const name = (b.name || ytTitle || (embed ? (ref!.kind === 'youtube' ? `YouTube ${ref!.id}` : `Google Drive ${ref!.id.slice(0, 8)}`) : '') || decodeURIComponent(chk.url.pathname.split('/').filter(Boolean).pop() ?? '') || chk.host).slice(0, 200);
     await rt.db.tx(async (db) => {
       await db.run(
         `INSERT INTO creatives (id, campaign_id, customer_id, name, target_type, px_w, px_h, orientation, kind, source, source_url, storage_key, mime, size_bytes, duration_s, uploaded_by, uploader_kind, scan_state, review_state, state, format, overlay, created_at)

@@ -51,7 +51,7 @@ interface CreativeRow {
   kr_version?: number | null;
   /** creative_stream (0023): co gia tri = creative "dan link", phat truc tiep tu stream_url */
   stream_url?: string | null;
-  stream_kind?: 'mp4' | 'webm' | 'hls' | 'dash' | null;
+  stream_kind?: 'mp4' | 'webm' | 'hls' | 'dash' | 'youtube' | 'gdrive' | null;
   stream_etag?: string | null;
   /** cam ket phap ly hieu luc (creative_attestations, 0029): thieu = creative KHONG duoc phat */
   at_id?: string | null;

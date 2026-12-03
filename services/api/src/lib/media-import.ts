@@ -36,7 +36,7 @@ const firstSentence = (t: string): string => {
   return (i > 0 ? t.slice(0, i + 1) : t).slice(0, 240);
 };
 export const NEEDS_CONVERT_MSG = `Tệp này cần chuyển sang H.264. ${DL_FALLBACK} Hệ thống sẽ tự chuyển.`;
-export const YOUTUBE_MSG = 'Chưa hỗ trợ tải từ YouTube. Hãy dùng tệp tải lên hoặc liên kết Google Drive.';
+export const YOUTUBE_MSG = 'Hệ thống không tải video YouTube về (để không tốn bộ nhớ). Hãy dùng "Dán liên kết video" với link YouTube công khai, ngang 16:9, tối đa 8 phút.';
 const UA = 'Mozilla/5.0 (compatible; AMS-MediaImport/1.0)';
 /** Drive tra trang khac nhau cho UA la; dung UA trinh duyet pho thong cho Drive. */
 const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';

@@ -1766,6 +1766,8 @@ components:
                   - webm
                   - hls
                   - dash
+                  - youtube
+                  - gdrive
                 description: "chi voi delivery=stream: dinh dang luong"
               duration_ms:
                 type: integer
@@ -2081,6 +2083,8 @@ components:
                                   - webm
                                   - hls
                                   - dash
+                                  - youtube
+                                  - gdrive
                               size_bytes:
                                 type:
                                   - number
@@ -2219,6 +2223,8 @@ components:
                   - webm
                   - hls
                   - dash
+                  - youtube
+                  - gdrive
                 description: "chi voi delivery=stream: dinh dang luong"
               duration_ms:
                 type: integer
@@ -2539,6 +2545,8 @@ components:
                                   - webm
                                   - hls
                                   - dash
+                                  - youtube
+                                  - gdrive
                               size_bytes:
                                 type:
                                   - number

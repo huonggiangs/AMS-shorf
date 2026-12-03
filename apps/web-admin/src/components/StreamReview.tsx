@@ -23,7 +23,7 @@ export function loadHls(): Promise<HlsCtor | null> {
   return hlsLoading;
 }
 
-export const KIND_LABEL: Record<string, string> = { mp4: 'MP4 (tệp trực tiếp)', webm: 'WebM (tệp trực tiếp)', hls: 'HLS (.m3u8)', dash: 'DASH (.mpd)' };
+export const KIND_LABEL: Record<string, string> = { mp4: 'MP4 (tệp trực tiếp)', webm: 'WebM (tệp trực tiếp)', hls: 'HLS (.m3u8)', dash: 'DASH (.mpd)', youtube: 'YouTube (liên kết)', gdrive: 'Google Drive (liên kết)' };
 
 export function StreamPlayer({ url, kind, label }: { url: string; kind: string; label: string }) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -49,6 +49,14 @@ export function StreamPlayer({ url, kind, label }: { url: string; kind: string; 
     return undefined;
   }, [url, kind]);
   if (kind === 'dash') return <div className="ph" role="note">{msg}</div>;
+  if (kind === 'youtube' || kind === 'gdrive') {
+    return (
+      <div className="ph" role="note">
+        Video {kind === 'youtube' ? 'YouTube' : 'Google Drive'} chỉ lưu dạng liên kết, hệ thống không giữ bản sao. Mở liên kết để xem TOÀN BỘ video trước khi duyệt:{' '}
+        <a href={url} target="_blank" rel="noopener noreferrer" aria-label={label}>Mở video ở tab mới</a>
+      </div>
+    );
+  }
   return (
     <>
       <video ref={ref} src={kind === 'hls' ? undefined : url} controls preload="metadata" aria-label={label} style={{ width: '100%', background: '#000' }} />

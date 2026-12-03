@@ -41,9 +41,10 @@ describe('checkStreamUrl', () => {
     expect(checkStreamUrl('https://cdn.adhost.vn/a.mp4').ok).toBe(true);
     expect(checkStreamUrl('https://cdn.adhost.vn/live').ok).toBe(true);
     for (const u of ['http://a.vn/a.mp4', 'https://127.0.0.1/a.mp4', 'https://[::1]/a.mp4', 'https://u:p@a.vn/a.mp4', 'https://localhost/a.mp4', 'https://a.vn:8443/a.mp4']) expect(checkStreamUrl(u).ok, u).toBe(false);
-    const yt = checkStreamUrl('https://www.youtube.com/watch?v=1');
-    expect(yt.ok).toBe(false);
-    expect(yt.message).toContain('.mp4');
+    expect(checkStreamUrl('https://youtu.be/dQw4w9WgXcQ').ok).toBe(true);
+    const vm = checkStreamUrl('https://vimeo.com/123');
+    expect(vm.ok).toBe(false);
+    expect(vm.message).toContain('.mp4');
   });
 });
 
@@ -56,7 +57,7 @@ describe('Media: dan link video', () => {
     const dlg = await screen.findByRole('dialog', { name: 'Dán link video' });
     await within(dlg).findByRole('option', { name: /Vinamilk/ }, { timeout: 3000 }).catch((e) => { console.log(calls.map((c) => c.path).join(','), within(dlg).getByLabelText('Khách hàng sở hữu nội dung').outerHTML); throw e; });
     await userEvent.selectOptions(within(dlg).getByLabelText('Khách hàng sở hữu nội dung'), 'c1');
-    await userEvent.type(within(dlg).getByLabelText('Liên kết video'), 'https://www.youtube.com/watch?v=1');
+    await userEvent.type(within(dlg).getByLabelText('Liên kết video'), 'https://vimeo.com/123');
     expect(within(dlg).getByRole('status')).toHaveTextContent('trang xem video');
     await userEvent.clear(within(dlg).getByLabelText('Liên kết video'));
     await userEvent.type(within(dlg).getByLabelText('Liên kết video'), 'https://cdn.adhost.vn/a.mp4');

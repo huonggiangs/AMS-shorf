@@ -183,7 +183,7 @@ export interface ManifestCreative {
   /** Vang mat = tai len (tep cua AMS, tai ve + kiem sha256). 'stream' = phat truc tiep tu `url` ben ngoai (ExoPlayer/Media3), khong tai ve, khong kiem sha256. */
   delivery?: 'stream';
   /** Chi voi delivery 'stream': dinh dang luong de chon nguon (progressive mp4/webm, hls, dash). */
-  kind?: 'mp4' | 'webm' | 'hls' | 'dash';
+  kind?: 'mp4' | 'webm' | 'hls' | 'dash' | 'youtube' | 'gdrive';
   /** Chi voi delivery 'stream': thoi luong khai bao (ms); quy tac hop le 0.9 x thoi luong dung gia tri nay. */
   duration_ms?: number;
   /** Chi voi delivery 'stream': ETag cua tep luc duyet (neu may chu nguon tra); de thiet bi/ho tro doi chieu, khong bat buoc. */
@@ -276,7 +276,7 @@ export interface ManifestPlaylistItem {
   /** vang mat = tep AMS (tai ve + kiem sha256); 'stream' = link da duyet phat truc tiep; 'external' = link https ngoai (khong sha256, khong duoc quet) */
   delivery?: 'stream' | 'external';
   /** delivery 'stream': mp4 | webm | hls | dash */
-  kind?: 'mp4' | 'webm' | 'hls' | 'dash';
+  kind?: 'mp4' | 'webm' | 'hls' | 'dash' | 'youtube' | 'gdrive';
   size_bytes?: number | null;
   /** thoi luong that cua video (ms) neu biet */
   duration_ms?: number;

@@ -44,7 +44,8 @@ export function isElevatorDims(w?: number | null, h?: number | null): boolean {
 export const VIDEO_LIMIT_MB = { elevator: 200, other: 100 } as const;
 export const videoLimitMb = (w?: number | null, h?: number | null): number => (isElevatorDims(w, h) ? VIDEO_LIMIT_MB.elevator : VIDEO_LIMIT_MB.other);
 
-/** Allowed link sources for media import (domain check). */
+/** Allowed link sources for media import
+import (domain check). */
 export type LinkSource = 'youtube' | 'drive' | 'dropbox' | 'url';
 export function checkMediaUrl(source: LinkSource, raw: string): { ok: boolean; message: string } {
   let u: URL;
@@ -63,6 +64,20 @@ export function checkMediaUrl(source: LinkSource, raw: string): { ok: boolean; m
 
 /** Kiểm tra sớm liên kết video "dán link" (server kiểm tra lại đầy đủ, gồm SSRF/DNS). Khớp validateStreamUrl của @ams/shared. */
 const PAGE_HOSTS = ['youtube.com', 'youtu.be', 'vimeo.com', 'facebook.com', 'fb.watch', 'tiktok.com', 'instagram.com', 'twitter.com', 'x.com', 'dailymotion.com', 'twitch.tv', 'drive.google.com', 'docs.google.com'];
+/** Khớp parseVideoRef của @ams/shared (server kiểm tra lại). */
+function videoRefKind(u: URL): 'youtube' | 'gdrive' | null {
+  const h = u.hostname.toLowerCase().replace(/^www\.|^m\./, '');
+  if (h === 'youtu.be') return /^[A-Za-z0-9_-]{11}$/.test(u.pathname.split('/')[1] ?? '') ? 'youtube' : null;
+  if (h === 'youtube.com' || h === 'youtube-nocookie.com') {
+    const id = u.pathname === '/watch' ? u.searchParams.get('v') : /^\/(shorts|embed|live|v)\/([^/?#]+)/.exec(u.pathname)?.[2];
+    return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? 'youtube' : null;
+  }
+  if (h === 'drive.google.com') {
+    const id = /^\/file\/d\/([A-Za-z0-9_-]{10,})/.exec(u.pathname)?.[1] ?? u.searchParams.get('id');
+    return id && /^[A-Za-z0-9_-]{10,}$/.test(id) ? 'gdrive' : null;
+  }
+  return null;
+}
 export function checkStreamUrl(raw: string): { ok: boolean; message: string } {
   let u: URL;
   try { u = new URL(raw.trim()); } catch { return { ok: false, message: 'Liên kết không hợp lệ. Hãy dán đầy đủ địa chỉ bắt đầu bằng https://' }; }
@@ -71,6 +86,8 @@ export function checkStreamUrl(raw: string): { ok: boolean; message: string } {
   if (u.port && u.port !== '443') return { ok: false, message: 'Chỉ chấp nhận cổng 443 (cổng mặc định của https).' };
   const host = u.hostname.toLowerCase().replace(/\.$/, '');
   if (host.startsWith('[') || /^[\d.]+$/.test(host) || !host.includes('.')) return { ok: false, message: 'Không chấp nhận địa chỉ IP hoặc tên máy nội bộ. Hãy dùng tên miền công khai.' };
+  const ref = videoRefKind(u);
+  if (ref) return { ok: true, message: `Video ${ref === 'youtube' ? 'YouTube' : 'Google Drive'} nhận dạng được. Chỉ lưu liên kết (không lưu video), tối đa 8 phút, ngang 16:9.` };
   if (PAGE_HOSTS.some((d) => host === d || host.endsWith(`.${d}`))) return { ok: false, message: 'Đây là trang xem video (YouTube/Vimeo/Facebook/Drive...), TV không phát trực tiếp được. Hãy dán liên kết tệp .mp4/.webm hoặc luồng .m3u8/.mpd.' };
   if (!/\.(mp4|m4v|webm|m3u8|mpd)$/i.test(u.pathname)) return { ok: true, message: 'Liên kết không có đuôi .mp4/.webm/.m3u8/.mpd: hệ thống sẽ nhận diện theo loại nội dung máy chủ trả về.' };
   return { ok: true, message: 'Liên kết hợp lệ. Hệ thống chỉ kiểm tra đầu liên kết (không tải video).' };
