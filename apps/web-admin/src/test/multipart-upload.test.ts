@@ -151,7 +151,7 @@ describe('uploadToStore + gioi han', () => {
     expect(isElevatorDims(2400, 4267)).toBe(false);
     expect(videoLimitMb(2160, 3840)).toBe(200);
     expect(videoLimitMb(1080, 1920)).toBe(200);
-    expect(videoLimitMb(1920, 1080)).toBe(100);
-    expect(videoLimitMb(undefined, undefined)).toBe(100);
+    expect(videoLimitMb(1920, 1080)).toBe(200);
+    expect(videoLimitMb(undefined, undefined)).toBe(200);
   });
 });

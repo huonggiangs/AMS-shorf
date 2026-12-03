@@ -3,9 +3,42 @@
 // Quy tac: https, cong 443, khong user:pass, khong IP (ke ca IPv6 / thap phan / hex / bat phan), khong ten may noi bo/metadata, khong dich vu DNS thay the IP.
 // Luu y: kiem tra ten mien chi chan duoc cac dang "ro rang"; viec giai ma DNS sang IP rieng tu (DNS rebinding) do lop probe (api/lib/stream-probe.ts) kiem tra bang isBlockedIp.
 
-export const STREAM_KINDS = ['mp4', 'webm', 'hls', 'dash'] as const;
+export const STREAM_KINDS = ['mp4', 'webm', 'hls', 'dash', 'youtube', 'gdrive'] as const;
 export type StreamKind = (typeof STREAM_KINDS)[number];
-export const STREAM_MIME: Record<StreamKind, string> = { mp4: 'video/mp4', webm: 'video/webm', hls: 'application/vnd.apple.mpegurl', dash: 'application/dash+xml' };
+export const STREAM_MIME: Record<StreamKind, string> = { mp4: 'video/mp4', webm: 'video/webm', hls: 'application/vnd.apple.mpegurl', dash: 'application/dash+xml', youtube: 'text/html', gdrive: 'text/html' };
+/** Loai "tham chieu" (YouTube / Google Drive): may chu KHONG tai, KHONG luu, KHONG probe noi dung; TV phat qua trang nhung cua nha cung cap. */
+export const EMBED_KINDS = ['youtube', 'gdrive'] as const;
+export type EmbedKind = (typeof EMBED_KINDS)[number];
+export const isEmbedKind = (k: string | null | undefined): k is EmbedKind => k === 'youtube' || k === 'gdrive';
+/** Gioi han cho video YouTube/Drive: toi da 8 phut, ti le 16:9 ngang. */
+export const EMBED_MAX_SECONDS = 480;
+export const EMBED_RATIO = 16 / 9;
+export const EMBED_RATIO_TOLERANCE = 0.03;
+export const ratioIs16x9 = (w: number, h: number): boolean => h > 0 && w > h && Math.abs(w / h - EMBED_RATIO) / EMBED_RATIO <= EMBED_RATIO_TOLERANCE;
+
+export interface VideoRef { kind: EmbedKind; id: string; canonical: string; embed: string }
+/** Nhan dien link YouTube (watch / youtu.be / shorts / embed / live) va Google Drive (file/d/ID, open?id=, uc?id=). Tra null neu khong phai. */
+export function parseVideoRef(raw: string): VideoRef | null {
+  let u: URL;
+  try { u = new URL(String(raw ?? '').trim()); } catch { return null; }
+  if (u.protocol !== 'https:') return null;
+  const h = u.hostname.toLowerCase().replace(/^www\.|^m\./, '');
+  if (h === 'youtu.be' || h === 'youtube.com' || h === 'youtube-nocookie.com') {
+    let id: string | null = null;
+    if (h === 'youtu.be') id = u.pathname.split('/')[1] ?? null;
+    else if (u.pathname === '/watch') id = u.searchParams.get('v');
+    else { const m = /^\/(shorts|embed|live|v)\/([^/?#]+)/.exec(u.pathname); id = m ? m[2]! : null; }
+    if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return null;
+    return { kind: 'youtube', id, canonical: `https://www.youtube.com/watch?v=${id}`, embed: `https://www.youtube-nocookie.com/embed/${id}` };
+  }
+  if (h === 'drive.google.com') {
+    const m = /^\/file\/d\/([A-Za-z0-9_-]{10,})/.exec(u.pathname);
+    const id = m ? m[1]! : u.searchParams.get('id');
+    if (!id || !/^[A-Za-z0-9_-]{10,}$/.test(id)) return null;
+    return { kind: 'gdrive', id, canonical: `https://drive.google.com/file/d/${id}/view`, embed: `https://drive.google.com/file/d/${id}/preview` };
+  }
+  return null;
+}
 export const STREAM_URL_MAX = 2048;
 
 export type StreamUrlCheck = { ok: true; url: URL; host: string; kindHint: StreamKind | null } | { ok: false; code: string; message: string };
@@ -69,6 +102,9 @@ export function validateStreamUrl(raw: string): StreamUrlCheck {
   if (WILDCARD_DNS.some((d) => isSuffix(host, d))) return fail('url_wildcard_dns', 'Không chấp nhận tên miền dạng nip.io/sslip.io (trỏ về địa chỉ IP). Hãy dùng tên miền của nơi lưu trữ video.');
   // moi nhan ten giong IP noi bo (127-0-0-1.example.com): dau hieu rebinding thu cong
   if (labels.some((l) => /^(127|10|0|169-254|192-168|172-(1[6-9]|2\d|3[01]))-\d{1,3}(-\d{1,3}){1,2}$/.test(l))) return fail('url_host_internal', 'Tên miền chứa địa chỉ IP nội bộ, không chấp nhận.');
+  const ref = parseVideoRef(s);
+  if (ref) return { ok: true, url: new URL(ref.canonical), host: new URL(ref.canonical).hostname, kindHint: ref.kind };
+  if (isSuffix(host, 'youtube.com') || host === 'youtu.be' || host === 'drive.google.com') return fail('url_video_ref', 'Không nhận ra video trong liên kết. Với YouTube dán dạng youtube.com/watch?v=… hoặc youtu.be/…; với Google Drive dán liên kết tệp (…/file/d/…/view) đã bật "Bất kỳ ai có liên kết".');
   for (const [d, name] of PAGE_HOSTS) {
     if (isSuffix(host, d)) {
       return fail('url_page_not_stream', `Liên kết ${name} là trang xem video, TV không phát trực tiếp được. Hãy dán liên kết tệp video (.mp4/.webm) hoặc luồng HLS (.m3u8)/DASH (.mpd) trên máy chủ/CDN của bạn (xem hướng dẫn "Dán link video").`);

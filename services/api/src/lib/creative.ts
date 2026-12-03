@@ -38,7 +38,7 @@ export function multipartPartSize(rt: { config: { runtime: string; env: Record<s
 /** Tran dung luong khi tep di QUA Worker (Cloudflare chua co khoa S3 => PUT /media/:id/content): body Worker toi da 100 MB, de 5 MB du phong. */
 export const PROXY_UPLOAD_MAX_BYTES = 95 * MB;
 /** Thoi luong cho phep (giay), neu biet. */
-export const DURATION_RANGE: Partial<Record<TargetType, [number, number]>> = { tv: [5, 60], elevator: [10, 30], led_p5: [5, 15] };
+export const DURATION_RANGE: Partial<Record<TargetType, [number, number]>> = { tv: [5, 480], elevator: [10, 30], led_p5: [5, 15] };
 
 /**
  * Quy tac VIDEO quang cao (Cloudflare khong co ffmpeg => khong chuyen ma duoc; man phai phat truc tiep tep tai len):
@@ -61,8 +61,8 @@ export const VIDEO_RULES = {
   elevatorMaxShortSide: ELEVATOR_MAX.w,
 };
 const CODEC_NAME: Record<string, string> = { av01: 'AV1', hvc1: 'H.265/HEVC', hev1: 'H.265/HEVC', vp09: 'VP9', vp08: 'VP8', mp4v: 'MPEG-4 Part 2', avc1: 'H.264', avc3: 'H.264' };
-/** Tran dung luong video theo loai man: thang may 200 MB, TV/LED 100 MB. */
-export const videoMaxBytes = (target?: TargetType | null): number => (target === 'elevator' ? VIDEO_RULES.elevatorMaxBytes : VIDEO_RULES.maxBytes);
+/** Tran dung luong video theo loai man: thang may 200 MB, TV 200 MB (tu 03/12/2026), LED 100 MB. */
+export const videoMaxBytes = (target?: TargetType | null): number => (target === 'elevator' || target === 'tv' ? VIDEO_RULES.elevatorMaxBytes : VIDEO_RULES.maxBytes);
 export const codecLabel = (fcc: string): string => CODEC_NAME[fcc] ?? fcc.trim();
 /** Cau huong dan chung: nguoi dung co ban khong tu chuyen ma duoc, nen dan toi nut tu dong chuyen o hop thoai tai len. */
 export const AUTO_CONVERT_SHORT = 'Cách dễ nhất: tải tệp từ máy tính (Chrome hoặc Edge mới nhất) và bấm "Tự động chuyển sang chuẩn phát được", hệ thống tự chuyển sang H.264.';
@@ -174,7 +174,7 @@ export function inferTarget(w: number, h: number, knownLed: Px[] = []): TargetTy
 /** `video`: tep video (thang may 200 MB; TV/LED = min(tran loai man, 100 MB)). Anh giu tran theo loai man (thang may 30 MB, 100 MB tu 2K). */
 export function sizeLimitBytes(target: TargetType, quotaMbPerFile: number | null, width?: number | null, video = false): number {
   const base = (target === 'elevator' && width && width >= ELEVATOR_HIRES_MIN_W ? ELEVATOR_HIRES_LIMIT_MB : SIZE_LIMIT_MB[target]) * MB;
-  const typeCap = video ? (target === 'elevator' ? videoMaxBytes('elevator') : Math.min(base, videoMaxBytes(target))) : base;
+  const typeCap = video ? (target === 'elevator' || target === 'tv' ? videoMaxBytes(target) : Math.min(base, videoMaxBytes(target))) : base;
   return quotaMbPerFile && quotaMbPerFile > 0 ? Math.min(typeCap, quotaMbPerFile * MB) : typeCap;
 }
 

@@ -186,9 +186,9 @@ describe('kiem tra phan va complete', () => {
     expect(max.body.via).toBe('multipart');
     expect(max.body.multipart.total_parts).toBe(Math.ceil((200 * 1048576) / PART)); // test dung phan 128 KiB; san xuat: 7
     expect((await mk({ size_bytes: 200 * 1048576 + 1 })).status).toBe(422);
-    const tv = await mk({ width: 1920, height: 1080, size_bytes: 100 * 1048576 + 1 });
+    const tv = await mk({ width: 1920, height: 1080, size_bytes: 200 * 1048576 + 1 });
     expect(tv.status).toBe(422);
-    expect(tv.body.error.message).toMatch(/100 MB/);
+    expect(tv.body.error.message).toMatch(/200 MB/);
   });
 });
 

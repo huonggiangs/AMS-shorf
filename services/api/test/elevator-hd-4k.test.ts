@@ -95,9 +95,9 @@ describe('thang may HD-4K: video (codec, do phan giai, dung luong)', () => {
     for (const w of [720, 1080, 1440, 2160, undefined]) expect(sizeLimitBytes('elevator', null, w, true), String(w)).toBe(200 * MB);
     expect(sizeLimitBytes('elevator', 30, 2160, true)).toBe(30 * MB); // han muc tai khoan cua khach van ap dung
     expect(videoMaxBytes('elevator')).toBe(200 * MB);
-    expect(videoMaxBytes('tv')).toBe(100 * MB);
+    expect(videoMaxBytes('tv')).toBe(200 * MB);
     expect(videoMaxBytes('led_p5')).toBe(100 * MB);
-    expect(sizeLimitBytes('tv', null, 1920, true)).toBe(100 * MB);
+    expect(sizeLimitBytes('tv', null, 1920, true)).toBe(200 * MB);
     expect(sizeLimitBytes('led_p5', null, 512, true)).toBe(50 * MB);
     // anh: khong doi (thang may <= Full HD 30 MB, 2K/4K 100 MB; TV 500 MB)
     expect(sizeLimitBytes('elevator', null, 1080)).toBe(30 * MB);
@@ -143,10 +143,10 @@ describe('thang may HD-4K: API tai len + vi tri man hinh', () => {
     const fhd = await up({ width: 1080, height: 1920, size_bytes: 201 * MB });
     expect(fhd.status).toBe(422);
     expect(fhd.body.error.message).toMatch(/200 MB/);
-    const tv = await up({ width: 1920, height: 1080, size_bytes: 101 * MB });
+    const tv = await up({ width: 1920, height: 1080, size_bytes: 201 * MB });
     expect(tv.status).toBe(422);
-    expect(tv.body.error.message).toMatch(/giới hạn 100 MB/);
-    expect((await up({ width: 1920, height: 1080, size_bytes: 100 * MB })).status).toBe(201);
+    expect(tv.body.error.message).toMatch(/giới hạn 200 MB/);
+    expect((await up({ width: 1920, height: 1080, size_bytes: 200 * MB })).status).toBe(201);
     // TV 4K ngang van bi tu choi nhu cu
     expect((await up({ width: 3840, height: 2160, size_bytes: 40 * MB })).body.error.code).toBe('video_resolution_too_high');
   });

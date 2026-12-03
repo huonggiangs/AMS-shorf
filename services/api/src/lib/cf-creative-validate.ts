@@ -243,7 +243,7 @@ interface Row {
   id: string; target_type: string | null; px_w: number | null; px_h: number | null; source: string; storage_key: string | null;
   mime: string | null; size_bytes: number | null; duration_s: number | null; scan_state: string; state: string;
 }
-const DURATION: Record<string, [number, number]> = { tv: [5, 60], elevator: [10, 30], led_p5: [5, 15] };
+const DURATION: Record<string, [number, number]> = { tv: [5, 480], elevator: [10, 30], led_p5: [5, 15] };
 
 export interface CfValidatorOptions {
   limits?: Partial<CfLimits>;

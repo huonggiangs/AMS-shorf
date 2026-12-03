@@ -26,7 +26,7 @@ import { probeVideo, transcodeVideo, webCodecsSupported } from '../lib/transcode
 const MAX_IMAGE_BYTES = 500 * MB;
 /** Giới hạn tải lên hiển thị trong "Chi tiết" (khớp services/api/src/lib/creative.ts + docs/CLOUDFLARE-MEDIA-LIMITS.md). */
 export const UPLOAD_LIMIT_TEXT =
-  'Video TV: H.264 + AAC, tối đa 1920×1080 (Full HD), tối đa 100 MB, 16:9, 5–60 giây. Thang máy: dọc 9:16 từ HD 720×1280 đến 4K 2160×3840 (gồm 768×1366, 1080×1920, 1440×2560), H.264 hoặc H.265 + AAC (VP9 được nhận kèm cảnh báo), bitrate khuyến nghị ≤ 16 Mbps, 10–30 giây, tối đa 200 MB. LED: đúng kích thước bảng, 5–15 giây, tối đa 50 MB. AV1 không phát ổn định: dùng nút "Tự động chuyển sang chuẩn phát được" để hệ thống đổi sang H.264 ngay trên máy bạn. Ảnh PNG/JPG tối đa 500 MB. Tệp lớn hơn 90 MB được tải lên từng phần (hiện % tiến độ, có thể hủy). Khách hàng còn bị giới hạn theo hạn mức tải lên của tài khoản.';
+  'Video TV: H.264 + AAC, tối đa 1920×1080 (Full HD), tối đa 200 MB, 16:9, 5–480 giây (8 phút). Thang máy: dọc 9:16 từ HD 720×1280 đến 4K 2160×3840 (gồm 768×1366, 1080×1920, 1440×2560), H.264 hoặc H.265 + AAC (VP9 được nhận kèm cảnh báo), bitrate khuyến nghị ≤ 16 Mbps, 10–30 giây, tối đa 200 MB. LED: đúng kích thước bảng, 5–15 giây, tối đa 50 MB. AV1 không phát ổn định: dùng nút "Tự động chuyển sang chuẩn phát được" để hệ thống đổi sang H.264 ngay trên máy bạn. Ảnh PNG/JPG tối đa 500 MB. Tệp lớn hơn 90 MB được tải lên từng phần (hiện % tiến độ, có thể hủy). Khách hàng còn bị giới hạn theo hạn mức tải lên của tài khoản.';
 
 type Stage = 'pick' | 'checking' | 'ready' | 'working' | 'done';
 interface Dims { width?: number; height?: number; duration_sec?: number }

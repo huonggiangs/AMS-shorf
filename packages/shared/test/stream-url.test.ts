@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBlockedIp, streamKindFromContentType, streamKindFromPath, validateStreamUrl } from '../src/stream-url.js';
+import { isBlockedIp, streamKindFromContentType, streamKindFromPath, validateStreamUrl, parseVideoRef, ratioIs16x9 } from '../src/stream-url.js';
 
 describe('validateStreamUrl (SSRF)', () => {
   it.each([
@@ -12,7 +12,7 @@ describe('validateStreamUrl (SSRF)', () => {
     ['https://[::1]/x', 'url_ip_literal'], ['https://[fd00::1]/x', 'url_ip_literal'], ['https://127.0.0.1/x', 'url_ip_literal'], ['https://2130706433/x', 'url_ip_literal'],
     ['https://0x7f000001/x', 'url_ip_literal'], ['https://017700000001/x', 'url_ip_literal'], ['https://10.0.0.1/x', 'url_ip_literal'],
     ['https://localhost/x', 'url_host_internal'], ['https://a.internal/x', 'url_host_internal'], ['https://printer/x', 'url_host_internal'],
-    ['https://1.2.3.4.nip.io/x', 'url_wildcard_dns'], ['https://www.youtube.com/watch?v=1', 'url_page_not_stream'], ['https://vimeo.com/1', 'url_page_not_stream'],
+    ['https://1.2.3.4.nip.io/x', 'url_wildcard_dns'], ['https://www.youtube.com/watch?v=1', 'url_video_ref'], ['https://vimeo.com/1', 'url_page_not_stream'],
   ])('tu choi %s', (u, code) => {
     const r = validateStreamUrl(u);
     expect(r.ok).toBe(false);
@@ -34,5 +34,27 @@ describe('isBlockedIp', () => {
   });
   it.each(['93.184.216.34', '8.8.8.8', '172.32.0.1', '2606:4700:4700::1111', '::ffff:8.8.8.8'])('cho %s', (ip) => {
     expect(isBlockedIp(ip)).toBe(false);
+  });
+});
+
+describe('parseVideoRef (YouTube / Drive)', () => {
+  it.each([
+    ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=5', 'youtube', 'dQw4w9WgXcQ'],
+    ['https://youtu.be/dQw4w9WgXcQ?si=x', 'youtube', 'dQw4w9WgXcQ'],
+    ['https://m.youtube.com/embed/dQw4w9WgXcQ', 'youtube', 'dQw4w9WgXcQ'],
+    ['https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing', 'gdrive', '1AbCdEfGhIjKlMnOp'],
+    ['https://drive.google.com/open?id=1AbCdEfGhIjKlMnOp', 'gdrive', '1AbCdEfGhIjKlMnOp'],
+  ])('nhan %s', (u, kind, id) => {
+    const r = parseVideoRef(u);
+    expect(r?.kind).toBe(kind);
+    expect(r?.id).toBe(id);
+    expect(validateStreamUrl(u).ok).toBe(true);
+  });
+  it('khong nhan trang khong co ma video; ti le 16:9', () => {
+    expect(parseVideoRef('https://www.youtube.com/@kenh')).toBeNull();
+    expect(parseVideoRef('http://youtu.be/dQw4w9WgXcQ')).toBeNull();
+    expect(ratioIs16x9(1920, 1080)).toBe(true);
+    expect(ratioIs16x9(1080, 1920)).toBe(false);
+    expect(ratioIs16x9(1000, 1000)).toBe(false);
   });
 });

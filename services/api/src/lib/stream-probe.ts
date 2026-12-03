@@ -4,7 +4,7 @@
 //  - tuy chon `resolve` (Node): giai ma DNS va chan moi dia chi rieng/loopback/link-local/metadata (chong DNS rebinding). Tren Cloudflare Workers
 //    fetch khong toi duoc dia chi rieng nen khong can; neu co nodejs_compat thi dung duoc dns nhu Node.
 //  - ket qua ve codec/do phan giai/fps CHI MANG TINH THAM KHAO (canh bao), khong bao gio la ly do tu choi (video 2K-8K, bitrate/fps bat ky deu nhan).
-import { isBlockedIp, sha256Hex, streamKindFromContentType, streamKindFromPath, validateStreamUrl, type StreamKind } from '@ams/shared';
+import { isBlockedIp, isEmbedKind, parseVideoRef, sha256Hex, streamKindFromContentType, streamKindFromPath, validateStreamUrl, type StreamKind } from '@ams/shared';
 import { probeMp4 } from './mp4-probe.js';
 
 export const PROBE_TIMEOUT_MS = 5000;
@@ -251,6 +251,14 @@ export async function probeStreamUrl(rawUrl: string, opts: { kind?: StreamKind |
   const d = opts.deps ?? probeDeps();
   const v0 = validateStreamUrl(rawUrl);
   if (!v0.ok) throw new ProbeError(v0.code, v0.message);
+  const ref = parseVideoRef(rawUrl);
+  if (ref && isEmbedKind(ref.kind)) {
+    // YouTube / Google Drive: tham chieu, KHONG goi ra ngoai, KHONG tai/luu. Dau van tay chi la loai + ma video (khong doi theo noi dung).
+    return {
+      status: 'ok', http_status: null, kind: ref.kind, content_type: null, content_length: null, etag: null, last_modified: null, body_hash: null,
+      final_host: v0.host, redirects: 0, info: emptyInfo(), warnings: ['embed_unverified'],
+    };
+  }
   const warnings: string[] = [];
 
   // 1) HEAD (nhieu may chu cam HEAD => bo qua loi, dung Range GET)
@@ -326,6 +334,7 @@ export const WARNING_TEXT: Record<string, string> = {
   metadata_not_in_first_64kb: 'Không đọc được thông tin video trong 64 KB đầu (metadata ở cuối tệp): TV có thể bắt đầu phát chậm hơn.',
   hls_live_or_incomplete: 'Playlist HLS không có #EXT-X-ENDLIST (luồng trực tiếp hoặc chưa hoàn tất): thời lượng không cố định.',
   dash_live: 'Manifest DASH là luồng trực tiếp (dynamic): thời lượng không cố định.',
+  embed_unverified: 'Video YouTube/Google Drive chỉ được lưu dạng liên kết: hệ thống không kiểm tra nội dung, người duyệt phải xem toàn bộ video trước khi duyệt.',
   weak_validators: 'Máy chủ không trả ETag/Last-Modified: việc phát hiện thay đổi dựa trên 64 KB đầu của tệp, kém tin cậy hơn.',
 };
 export function warningText(code: string): string {

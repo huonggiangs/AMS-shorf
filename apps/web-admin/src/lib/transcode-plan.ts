@@ -56,7 +56,7 @@ export interface Rules {
 }
 export const RULES: Record<TargetKind, Rules> = {
   elevator: { maxBytes: 200 * MB, durationMin: 10, durationMax: 30, tiers: ELEVATOR_TIERS, ratio: 9 / 16, codecsOk: ['avc', 'hevc'], codecsWarn: ['vp9'] },
-  tv: { maxBytes: 100 * MB, durationMin: 5, durationMax: 60, tiers: TV_TIERS, ratio: 16 / 9, codecsOk: ['avc'], codecsWarn: [] },
+  tv: { maxBytes: 200 * MB, durationMin: 5, durationMax: 480, tiers: TV_TIERS, ratio: 16 / 9, codecsOk: ['avc'], codecsWarn: [] },
 };
 export const AUDIO_BPS = 128_000;
 export const MAX_FPS = 30;

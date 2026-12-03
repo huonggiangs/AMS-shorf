@@ -147,7 +147,7 @@ describe('POST /admin/v1/media/link: tao creative stream', () => {
   it('thoi luong bat buoc + theo loai man hinh; thang may can do phan giai dung', async () => {
     remotes.set(URL1, { headers: H(), body: mp4(1920, 1080, 15) });
     expect((await link(admin, { url: URL1, customer_id: K001 })).status).toBe(422);
-    const long = await link(admin, { url: URL1, customer_id: K001, duration_sec: 120 });
+    const long = await link(admin, { url: URL1, customer_id: K001, duration_sec: 481 });
     expect(long.body.error.code).toBe('duration_out_of_range');
     const el = await link(admin, { url: URL1, customer_id: K001, duration_sec: 15, target_type: 'elevator' });
     expect(el.body.error.code).toBe('dimensions_required');
@@ -189,10 +189,10 @@ describe('SSRF: URL va chuyen huong', () => {
     ['sslip.io', 'https://a-169-254-169-254.sslip.io/a.mp4', 'url_wildcard_dns'],
     ['nhan ten la IP noi bo', 'https://10-0-0-5.cdn.adhost.vn/a.mp4', 'url_host_internal'],
     ['file://', 'file:///etc/passwd', 'url_not_https'],
-    ['YouTube', 'https://www.youtube.com/watch?v=abc', 'url_page_not_stream'],
-    ['youtu.be', 'https://youtu.be/abc', 'url_page_not_stream'],
+    ['YouTube id sai', 'https://www.youtube.com/watch?v=abc', 'url_video_ref'],
+    ['youtu.be id sai', 'https://youtu.be/abc', 'url_video_ref'],
     ['Vimeo', 'https://vimeo.com/123', 'url_page_not_stream'],
-    ['Google Drive', 'https://drive.google.com/file/d/1/view', 'url_page_not_stream'],
+    ['Google Drive id sai', 'https://drive.google.com/file/d/1/view', 'url_video_ref'],
   ];
   it.each(bad)('tu choi: %s', async (_n, url, code) => {
     log.length = 0;
@@ -203,7 +203,24 @@ describe('SSRF: URL va chuyen huong', () => {
   });
   it('YouTube: thong bao tieng Viet co goi y', async () => {
     const r = await link(admin, { url: 'https://youtu.be/abc', duration_sec: 15, customer_id: K001 });
-    expect(r.body.error.message).toContain('.mp4');
+    expect(r.body.error.message).toContain('YouTube');
+  });
+  it('YouTube/Drive hop le: luu dang tham chieu (khong probe), toi da 8 phut, vao cho duyet', async () => {
+    log.length = 0;
+    const ok = await link(admin, { url: 'https://youtu.be/dQw4w9WgXcQ?si=abc', duration_sec: 480, customer_id: K001 });
+    expect(ok.status).toBe(201);
+    expect(ok.body.stream.stream_kind).toBe('youtube');
+    expect(ok.body.stream.stream_url).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    const dr = await link(admin, { url: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing', duration_sec: 120, customer_id: K001 });
+    expect(dr.status).toBe(201);
+    expect(dr.body.stream.stream_kind).toBe('gdrive');
+    expect(dr.body.stream.stream_url).toBe('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view');
+    const long = await link(admin, { url: 'https://youtu.be/dQw4w9WgXcQ', duration_sec: 481, customer_id: K001 });
+    expect(long.status).toBe(422);
+    expect(long.body.error.code).toBe('duration_out_of_range');
+    const portrait = await link(admin, { url: 'https://youtu.be/dQw4w9WgXcQ', duration_sec: 30, width: 1080, height: 1920, customer_id: K001 });
+    expect(portrait.status).toBe(422);
+    expect(portrait.body.error.code).toBe('ratio_not_16x9');
   });
 
   it('DNS rebinding: ten mien cong khai nhung giai ma ra IP noi bo bi chan (moi dia chi)', async () => {

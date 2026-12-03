@@ -2805,7 +2805,9 @@
                     "mp4",
                     "webm",
                     "hls",
-                    "dash"
+                    "dash",
+                    "youtube",
+                    "gdrive"
                   ],
                   "description": "chi voi delivery=stream: dinh dang luong"
                 },
@@ -3229,7 +3231,9 @@
                                     "mp4",
                                     "webm",
                                     "hls",
-                                    "dash"
+                                    "dash",
+                                    "youtube",
+                                    "gdrive"
                                   ]
                                 },
                                 "size_bytes": {
@@ -3419,7 +3423,9 @@
                     "mp4",
                     "webm",
                     "hls",
-                    "dash"
+                    "dash",
+                    "youtube",
+                    "gdrive"
                   ],
                   "description": "chi voi delivery=stream: dinh dang luong"
                 },
@@ -3850,7 +3856,9 @@
                                     "mp4",
                                     "webm",
                                     "hls",
-                                    "dash"
+                                    "dash",
+                                    "youtube",
+                                    "gdrive"
                                   ]
                                 },
                                 "size_bytes": {
